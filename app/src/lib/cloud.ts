@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, firebaseEnabled } from './firebase';
+import { shouldTakeRemote } from './cloudSync';
 
 export function signInWithGoogle(): Promise<unknown> {
   if (!auth) return Promise.reject(new Error('cloud disabled'));
@@ -41,8 +42,11 @@ export type CloudStatus = 'off' | 'signedout' | 'syncing' | 'synced' | 'denied' 
 // 인쇄물은 저장소의 papers/ 에 두므로 여기로 오지 않는다.
 export const CLOUD_DOC = 'diagnostic-assessment';
 
+/** 이 탭의 이름. 클라우드에 쓸 때 함께 적어, 내가 쓴 것이 되돌아온 것을 가려낸다. */
+const CLIENT = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 // 로컬(localStorage)을 즉시 쓰되, 로그인하면 Firestore의 sync/<name> 문서와 실시간 동기화.
-// - 원격 스냅샷이 오면 로컬 상태를 갱신(쓰기 안 함)
+// - 원격 스냅샷이 오면 로컬 상태를 갱신(쓰기 안 함). 무엇을 받는지는 shouldTakeRemote()
 // - 사용자가 값을 바꾸면 로컬 저장 + 디바운스 후 원격 저장
 // - 원격 문서가 없으면 현재 로컬 값으로 최초 시딩
 export function useCloudDoc<T>(
@@ -55,6 +59,8 @@ export function useCloudDoc<T>(
   const valueRef = useRef(value);
   valueRef.current = value;
   const writeTimer = useRef<number | undefined>(undefined);
+  /** 고쳤는데 아직 클라우드에 올리지 않았는가(디바운스 기다리는 중). */
+  const unsent = useRef(false);
   const { user } = useAuthUser();
 
   useEffect(() => {
@@ -69,14 +75,14 @@ export function useCloudDoc<T>(
       (snap) => {
         if (!snap.exists()) {
           // 최초 시딩: 현재 로컬 값을 클라우드에 올림
-          setDoc(ref, { json: JSON.stringify(valueRef.current), updatedAt: serverTimestamp() }).catch(() => {});
+          setDoc(ref, { json: JSON.stringify(valueRef.current), by: CLIENT, updatedAt: serverTimestamp() }).catch(() => {});
           setStatus('synced');
           return;
         }
-        const json = snap.data().json;
-        if (typeof json === 'string') {
+        const d = snap.data();
+        if (shouldTakeRemote(d, CLIENT, unsent.current, JSON.stringify(valueRef.current))) {
           try {
-            const parsed = JSON.parse(json) as T;
+            const parsed = JSON.parse(d.json as string) as T;
             setValueState(parsed);
             saveLocal(parsed);
           } catch {
@@ -90,7 +96,10 @@ export function useCloudDoc<T>(
       }
     );
     return () => {
+      // 올리려던 것을 거두었으니 '안 올린 고침' 표시도 내린다. 남겨 두면 다시
+      // 로그인했을 때 클라우드 문서를 하나도 받지 않는다.
       window.clearTimeout(writeTimer.current);
+      unsent.current = false;
       unsub();
     };
   }, [user, name]);
@@ -99,9 +108,11 @@ export function useCloudDoc<T>(
     setValueState(next);
     saveLocal(next);
     if (firebaseEnabled && db && user) {
+      unsent.current = true;
       window.clearTimeout(writeTimer.current);
       writeTimer.current = window.setTimeout(() => {
-        setDoc(doc(db!, 'sync', name), { json: JSON.stringify(next), updatedAt: serverTimestamp() }).catch(() => {});
+        unsent.current = false;
+        setDoc(doc(db!, 'sync', name), { json: JSON.stringify(next), by: CLIENT, updatedAt: serverTimestamp() }).catch(() => {});
       }, 500);
     }
   };

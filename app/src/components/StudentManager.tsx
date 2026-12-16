@@ -58,12 +58,21 @@ export default function StudentManager({
   >(null);
   /** 상담내용 창을 띄웠는가. */
   const [copying, setCopying] = useState(false);
+  /**
+   * 고치는 중인 이름. 고치지 않을 때는 null.
+   *
+   * 학교처럼 칸에 바로 쓰게 하지 않고 [저장] 을 눌러야 바뀌게 한다. 바로 쓰면
+   * 한 글자 칠 때마다 이름이 바뀌어 가나다 목록에서 학생이 이리저리 옮겨 다니고,
+   * 잘못 누른 한 글자가 리포트 이름까지 바꾼다.
+   */
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   const student = data.students.find((s) => s.id === selectedId);
 
   const pick = (id: string) => {
     setSelectedId(id);
     setSideOpen(false);
+    setRenaming(null);
   };
 
   // 등록한 차례가 아니라 가나다 차례로 보인다(2026-10-14 원장님 말씀).
@@ -130,6 +139,30 @@ export default function StudentManager({
   const update = (patch: Partial<Student>) => {
     if (!student) return;
     setData({ ...data, students: data.students.map((s) => (s.id === student.id ? { ...s, ...patch } : s)) });
+  };
+
+  /**
+   * 이름을 바꾼다(2026-12-16 원장님 말씀). 채점 결과 · 리포트 · 상담내용은 학생을
+   * 이름이 아니라 번호(id)로 찾으므로 그대로 이어진다. 이미 내보낸 PDF 는 옛 이름이다.
+   */
+  const saveName = async () => {
+    if (!student || renaming === null) return;
+    const nm = renaming.trim();
+    if (!nm || nm === student.name) {
+      setRenaming(null);
+      return;
+    }
+    if (
+      data.students.some((s) => s.id !== student.id && s.name === nm) &&
+      !(await ask('이름 고치기', `"${nm}" 학생이 이미 있습니다. 그래도 이 이름으로 바꿀까요?`, {
+        detail: '같은 이름이 둘이 되면 목록에서 학교와 학년으로 가려 봐야 합니다.',
+        yesLabel: '예, 바꿉니다',
+      }))
+    ) {
+      return;
+    }
+    update({ name: nm });
+    setRenaming(null);
   };
 
   const toggleTarget = (name: string) => {
@@ -286,13 +319,40 @@ export default function StudentManager({
           <>
             <div className="assess-card stu-head">
               <div className="stu-id">
-                <div className="stu-name">
-                  <h1>{student.name}</h1>
-                  <span className="muted">
-                    {student.grade}
-                    {student.school ? ` · ${student.school}` : ''}
-                  </span>
-                </div>
+                {renaming === null ? (
+                  <div className="stu-name">
+                    <h1>{student.name}</h1>
+                    <span className="muted">
+                      {student.grade}
+                      {student.school ? ` · ${student.school}` : ''}
+                    </span>
+                    <button className="mini ghost" onClick={() => setRenaming(student.name)}>
+                      이름 고치기
+                    </button>
+                  </div>
+                ) : (
+                  <div className="stu-rename">
+                    <input
+                      type="text"
+                      aria-label="새 이름"
+                      autoFocus
+                      value={renaming}
+                      onChange={(e) => setRenaming(e.target.value)}
+                      onKeyDown={(e) => {
+                        // 한글을 조합하는 중의 Enter 는 글자를 마무리하는 것이다
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === 'Enter') void saveName();
+                        if (e.key === 'Escape') setRenaming(null);
+                      }}
+                    />
+                    <button className="primary mini" onClick={() => void saveName()} disabled={!renaming.trim()}>
+                      저장
+                    </button>
+                    <button className="mini ghost" onClick={() => setRenaming(null)}>
+                      취소
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="stu-actions">

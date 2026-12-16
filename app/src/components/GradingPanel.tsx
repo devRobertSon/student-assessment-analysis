@@ -51,6 +51,21 @@ const AXES: { key: Axis; label: string }[] = [
 ];
 const AXIS_LABEL: Record<Axis, string> = { type: '유형', unit: '단원', level: '난이도' };
 
+/**
+ * 채점 칸에 함께 적는 정답(2026-12-16 원장님 말씀). 채점하면서 해설지를 따로 펴지
+ * 않게 한다.
+ *
+ * 칸이 좁아(넓을 때 111px) 객관식은 선지 번호만 적는다. 학생이 고른 번호와 견주면
+ * 되기 때문이다. 주관식은 답을 그대로 적고, 칸을 넘으면 '…' 로 줄인다. 눌러서
+ * 온전한 답을 본다. 과학 영재성평가는 답이 문단이라 거의 늘 눌러 보게 된다.
+ */
+function answerOf(q: { answer?: string; format?: string }): { short: string; full: string } | null {
+  const full = (q.answer ?? '').replace(/`/g, '').trim();
+  if (!full) return null;
+  const choice = full.match(/^[①②③④⑤](?:\s*,\s*[①②③④⑤])*/);
+  return { short: q.format !== '주관식' && choice ? choice[0] : full, full };
+}
+
 /** 문항 번호를 읽기 좋게 잇는다. 너무 길면 뒤를 접어 창이 길어지지 않게 한다. */
 function listNos(nos: number[], max = 24): string {
   if (nos.length <= max) return nos.join(', ') + '번';
@@ -71,6 +86,10 @@ export default function GradingPanel({ data, setData, studentId, setStudentId }:
   const [date, setDate] = useState(todayStr());
   const [axis, setAxis] = useState<Axis>('type');
   const [askDelete, setAskDelete] = useState(false);
+  /** 온전한 정답을 펼쳐 보는 문항 번호. 칸의 정답을 누르면 열린다. */
+  const [ansOpen, setAnsOpen] = useState<number | null>(null);
+  /** 정답 창을 화면 위에 띄우나. 누른 칸이 화면 아래쪽이면 위에 띄워 그 칸을 가리지 않는다. */
+  const [ansTop, setAnsTop] = useState(false);
 
   const exam = data.exams.find((e) => e.id === examId);
 
@@ -80,6 +99,13 @@ export default function GradingPanel({ data, setData, studentId, setStudentId }:
   );
 
   // 학생·시험이 바뀌면 기존 채점을 불러오고, 없으면 빈칸으로 시작한다.
+  //
+  // 클라우드에서 자료가 새로 오면(다른 선생님이 다른 학생을 저장해도) 시험지와 채점
+  // 객체가 내용은 같아도 새 객체로 바뀐다. 객체로 지켜보면 그때마다 칸을 다시 불러와
+  // 입력하던 O · X 가 지워졌다(2026-12-16 고침). 이 학생 · 이 시험지의 저장된 채점
+  // 내용이 실제로 바뀔 때만 다시 불러온다.
+  const examKey = exam ? `${exam.id}|${exam.questions.map((q) => q.no).join(',')}` : '';
+  const savedKey = existing ? `${existing.date}|${JSON.stringify(existing.marks)}` : '';
   useEffect(() => {
     if (!exam) {
       setCells({});
@@ -94,7 +120,17 @@ export default function GradingPanel({ data, setData, studentId, setStudentId }:
       setDate(todayStr());
     }
     setCells(map);
-  }, [examId, studentId, exam, existing]);
+    setAnsOpen(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId, examKey, savedKey]);
+
+  // 펼친 정답은 Esc 로도 닫는다
+  useEffect(() => {
+    if (ansOpen === null) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setAnsOpen(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ansOpen]);
 
   // 같은 값을 다시 누르면 미입력으로 되돌린다(O를 잘못 눌렀을 때 지우는 길).
   const setCell = (no: number, v: number) => setCells((c) => ({ ...c, [no]: c[no] === v ? null : v }));
@@ -373,6 +409,7 @@ ${listNos(left)}`
                   {exam.questions.map((q, i) => {
                     const v = cells[q.no];
                     const pts = pointsOf(q);
+                    const ans = answerOf(q);
                     return (
                       <div
                         key={q.no}
@@ -416,11 +453,45 @@ ${listNos(left)}`
                             X
                           </button>
                         </span>
+                        {ans && (
+                          <button
+                            type="button"
+                            className={`ox-ans ${ansOpen === q.no ? 'on' : ''}`}
+                            title={ans.full}
+                            aria-label={`${q.no}번 정답 ${ans.full}`}
+                            onClick={(e) => {
+                              setAnsTop(e.clientY > window.innerHeight / 2);
+                              setAnsOpen(ansOpen === q.no ? null : q.no);
+                            }}
+                          >
+                            {ans.short}
+                          </button>
+                        )}
                       </div>
                     );
                   })}
                 </div>
                 </div>
+
+                {/* 누른 칸의 온전한 정답. 화면에 붙여 띄워 30번을 눌러도 보인다. 누른 칸과
+                    반대쪽(위 · 아래)에 띄워 그 칸의 O · X 를 가리지 않는다. */}
+                {ansOpen !== null &&
+                  (() => {
+                    const q = exam.questions.find((x) => x.no === ansOpen);
+                    const ans = q && answerOf(q);
+                    if (!ans) return null;
+                    return (
+                      <div className={`ans-panel ${ansTop ? 'top' : ''}`} role="dialog" aria-label={`${ansOpen}번 정답`}>
+                        <div className="ans-head">
+                          <b>{ansOpen}번 정답</b>
+                          <button className="del" onClick={() => setAnsOpen(null)} title="닫기 (Esc)">
+                            ✕
+                          </button>
+                        </div>
+                        <p>{ans.full}</p>
+                      </div>
+                    );
+                  })()}
               </>
             )}
           </div>
