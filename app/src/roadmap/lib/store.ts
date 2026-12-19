@@ -1,10 +1,31 @@
 // src/lib/store.ts — 과정·여정(단계/시험) 데이터 영속화(localStorage) + JSON 백업
-import { Course, GYO_COURSES, TRACK_COURSES, TRACK_PLANS, TRACKS, Track, TrackPlan } from '../data/roadmap';
+import { Course, GYO_COURSES, TRACK_COURSES, TRACK_PLANS, TRACKS, Track, TrackPlan, TimeSlot } from '../data/roadmap';
+
+/**
+ * 학생 한 명의 상담 상태 — 학생 탭의 학생(id)에 붙여 저장한다.
+ * 로드맵 탭에서 그 학생을 고르면 이 상태가 그대로 복원되고, 고치면 자동 저장된다(로그인 시 기기 간 동기화).
+ */
+export interface ConsultState {
+  track: Track;
+  /** 수학/과학 완료 진도 인덱스(-1 = 없음) */
+  mathIdx: number;
+  sciIdx: number;
+  shifts: Record<string, number>;
+  slotOverrides: Record<string, TimeSlot>;
+  hidden: string[];
+  mathLaneCount: number;
+  unlinked: string[];
+  forced: string[];
+  /** 마지막으로 고친 시각(ISO) */
+  updatedAt: string;
+}
 
 export interface StoreData {
   courses: Course[];
   /** 학교별 입시 여정 단계·시험 마일스톤 */
   plans: Record<Track, TrackPlan>;
+  /** 학생 id → 그 학생의 상담 상태 */
+  consults?: Record<string, ConsultState>;
 }
 
 // 이 앱(student-assessment-analysis)의 평가 데이터(sda.assess.v1)와 분리된 로드맵 전용 키.
@@ -31,7 +52,7 @@ export function mergePlans(p?: Partial<Record<Track, TrackPlan>> | null): Record
 }
 
 export function defaultStore(): StoreData {
-  return { courses: [...TRACK_COURSES, ...GYO_COURSES].map(cloneCourse), plans: clonePlans() };
+  return { courses: [...TRACK_COURSES, ...GYO_COURSES].map(cloneCourse), plans: clonePlans(), consults: {} };
 }
 
 export function loadStore(): StoreData {
@@ -42,6 +63,7 @@ export function loadStore(): StoreData {
     return {
       courses: Array.isArray(parsed.courses) ? (parsed.courses as Course[]) : defaultStore().courses,
       plans: mergePlans(parsed.plans),
+      consults: parsed.consults && typeof parsed.consults === 'object' ? parsed.consults : {},
     };
   } catch {
     return defaultStore();
@@ -70,7 +92,11 @@ export function exportStoreJson(data: StoreData): void {
 export function parseStoreJson(text: string): StoreData {
   const parsed = JSON.parse(text) as Partial<StoreData>;
   if (!Array.isArray(parsed.courses)) throw new Error('courses 배열이 없습니다');
-  return { courses: parsed.courses as Course[], plans: mergePlans(parsed.plans) };
+  return {
+    courses: parsed.courses as Course[],
+    plans: mergePlans(parsed.plans),
+    consults: parsed.consults && typeof parsed.consults === 'object' ? parsed.consults : {},
+  };
 }
 
 let _id = 0;

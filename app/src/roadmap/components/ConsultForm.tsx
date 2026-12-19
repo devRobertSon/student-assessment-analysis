@@ -11,6 +11,8 @@ export interface ConsultInfo {
 interface Props {
   value: ConsultInfo;
   onChange: (next: ConsultInfo) => void;
+  /** 학생 탭의 학생을 고른 상태 — 이름은 학생 탭 값을 따르므로 여기서는 보여만 준다 */
+  nameLocked?: boolean;
 }
 
 /** 진도 인덱스 -1 = 아직 아무것도 하지 않음(중학교 과학을 전혀 안 한 학생 등) */
@@ -18,20 +20,27 @@ export const NONE_IDX = -1;
 export const NONE_LABEL = '없음 (아직 안 함)';
 
 /** 상담 정보 — 상단 칩 스트립(각 칩이 곧 입력) */
-export default function ConsultForm({ value, onChange }: Props) {
+export default function ConsultForm({ value, onChange, nameLocked }: Props) {
   const set = (patch: Partial<ConsultInfo>) => onChange({ ...value, ...patch });
 
   return (
     <>
-      <label className="chip" title="학생 이름">
-        <input
-          id="studentName"
-          type="text"
-          placeholder="학생 이름"
-          value={value.studentName}
-          onChange={(e) => set({ studentName: e.target.value })}
-        />
-      </label>
+      {nameLocked ? (
+        <span className="chip" title="이름은 학생 탭에서 고칩니다">
+          <span className="k">이름</span>
+          <b>{value.studentName || '—'}</b>
+        </span>
+      ) : (
+        <label className="chip" title="학생 이름">
+          <input
+            id="studentName"
+            type="text"
+            placeholder="학생 이름"
+            value={value.studentName}
+            onChange={(e) => set({ studentName: e.target.value })}
+          />
+        </label>
+      )}
 
       <label className="chip">
         <span className="k">학년</span>

@@ -152,7 +152,7 @@ export default function App() {
 
       {view === 'roadmap' && (
         <main className="pane">
-          <RoadmapPage store={roadmap} setStore={setRoadmap} />
+          <RoadmapPage store={roadmap} setStore={setRoadmap} students={data.students} studentId={studentId} setStudentId={setStudentId} />
         </main>
       )}
 
