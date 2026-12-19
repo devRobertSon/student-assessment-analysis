@@ -84,6 +84,8 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   const updateCourses = (fn: (courses: Course[]) => Course[]) => setStore({ ...storeRef.current, courses: fn(storeRef.current.courses) });
 
   const student = students.find((s) => s.id === studentId);
+  /** 상담 상태를 저장하는 키. 학생을 고르지 않았을 때도 '_' 에 자동 저장해 다시 열면 이어진다 */
+  const studentKey = studentId || '_';
 
   const [info, setInfo] = useState<ConsultInfo>(DEFAULT_CONSULT);
   const [track, setTrack] = useState<Track>('영재학교');
@@ -134,19 +136,19 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     setStore({ ...cur, consults: { ...(cur.consults ?? {}), [id]: state } });
   };
   const pickStudent = (id: string) => {
-    if (studentId && studentId !== id) persistNow(studentId, toConsultState());
+    if (studentId !== id) persistNow(studentKey, toConsultState());
     setStudentId(id);
     const s = students.find((x) => x.id === id);
-    applyConsultState(storeRef.current.consults?.[id], s, storeRef.current.courses);
+    applyConsultState(storeRef.current.consults?.[id || '_'], s, storeRef.current.courses);
   };
-  // 처음 열 때(또는 다른 화면에서 고른 학생이 있을 때) 그 학생의 상태를 편다
+  // 처음 열 때(또는 다른 화면에서 고른 학생이 있을 때) 저장된 상태를 편다
   const openedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (openedFor.current === studentId) return;
-    openedFor.current = studentId;
-    if (studentId) applyConsultState(store.consults?.[studentId], student, store.courses);
+    if (openedFor.current === studentKey) return;
+    openedFor.current = studentKey;
+    applyConsultState(store.consults?.[studentKey], student, store.courses);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentId]);
+  }, [studentKey]);
   // 학생 탭에서 이름·학년을 고치면 따라간다
   useEffect(() => {
     if (!student) return;
@@ -156,8 +158,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   // 상담 상태가 바뀌면 (학생이 골라져 있을 때) 잠시 뒤 학생에 붙여 저장. 저장된 것과 같으면 쓰지 않는다
   const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, hidden, mathLaneCount, unlinked, forced });
   useEffect(() => {
-    if (!studentId) return;
-    const saved = storeRef.current.consults?.[studentId];
+    const saved = storeRef.current.consults?.[studentKey];
     const savedKey = saved
       ? JSON.stringify({
           track: saved.track,
@@ -172,10 +173,10 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
         })
       : null;
     if (savedKey === stateKey) return;
-    const t = window.setTimeout(() => persistNow(studentId, toConsultState()), 400);
+    const t = window.setTimeout(() => persistNow(studentKey, toConsultState()), 400);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stateKey, studentId]);
+  }, [stateKey, studentKey]);
 
   const resetAll = () => {
     if (
@@ -186,7 +187,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
       return;
     const def = defaultStore();
     const consults = { ...(storeRef.current.consults ?? {}) };
-    if (studentId) delete consults[studentId];
+    delete consults[studentKey];
     setStore({ ...def, consults });
     applyConsultState(undefined, student, def.courses);
   };
@@ -213,23 +214,8 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   const remaining = remainingCourses(visibleCourses, track, atIdx, shifts, forced);
   const firstExam = journey.milestones[0];
 
-  // ── 저장 / 불러오기 (JSON 파일) ─────────────────────────
-  const saveFile = () => {
-    const data: SavedFile = {
-      version: 1,
-      courses: store.courses,
-      plans: store.plans,
-      consult: { info, track, shifts, slotOverrides, hidden, mathLaneCount, unlinked, forced },
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const stamp = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = `상담_${info.studentName || '학생'}_${track}_${stamp}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  // ── 불러오기 (예전 academy-schedule-generator 상담 JSON 파일 호환) ─────────────
+  // 저장은 버튼 없이 자동(학생별 상담 상태 → store.consults). 과정·여정 데이터는 로드맵 관리의 JSON 내보내기로 백업한다.
   const loadFile = async (file: File) => {
     try {
       const parsed = JSON.parse(await file.text()) as Partial<SavedFile>;
@@ -254,10 +240,10 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   };
 
   const studentOptions = [
-    { value: '', label: '직접 입력 (학생 미선택)' },
+    { value: '', label: '학생 미선택' },
     ...students.map((s) => ({ value: s.id, label: s.name, note: [s.school, s.grade].filter(Boolean).join(' ') })),
   ];
-  const savedAt = studentId ? store.consults?.[studentId]?.updatedAt : undefined;
+  const savedAt = store.consults?.[studentKey]?.updatedAt;
 
   return (
     <div className="rm rm-page">
@@ -287,7 +273,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
               <span className="k">학생</span>
               <Select value={studentId} onChange={pickStudent} options={studentOptions} label="학생 선택" searchable placeholder="학생 선택" />
             </div>
-            <ConsultForm value={info} onChange={setInfo} nameLocked={!!student} />
+            <ConsultForm value={info} onChange={setInfo} />
             <div className="seg" role="radiogroup" aria-label="목표 학교">
               <span className="k">목표</span>
               {TRACKS.map((t) => (
@@ -304,19 +290,16 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
                   ◆ {m.name} · {ymLabel(Math.floor(m.pos))} {m.half ? '중순' : '초'} · <b>{m.monthsLeft < 1 ? '이번 달' : `${m.monthsLeft}개월`}</b>
                 </span>
               ))}
-              {student && (
-                <span className="chip ghost" title="이 학생의 상담 상태는 자동 저장됩니다(로그인 시 기기 간 동기화)">
-                  {savedAt ? `자동 저장됨 · ${new Date(savedAt).toLocaleString('ko-KR')}` : '상담 상태는 자동 저장됩니다'}
-                </span>
-              )}
+              <span className="chip ghost" title="상담 상태는 자동 저장됩니다(학생별 · 로그인 시 기기 간 동기화)">
+                {savedAt ? `자동 저장됨 · ${new Date(savedAt).toLocaleString('ko-KR')}` : '상담 상태는 자동 저장됩니다'}
+              </span>
             </div>
           )}
         </div>
         <div className="hero-r">
-          <button className="primary" onClick={saveFile}>
-            💾 저장
+          <button onClick={() => fileRef.current?.click()} title="예전에 저장한 상담 JSON 파일을 엽니다">
+            📂 불러오기
           </button>
-          <button onClick={() => fileRef.current?.click()}>📂 불러오기</button>
           <button onClick={resetAll} title="이 학생의 상담 상태와 과정 데이터를 기본값으로">
             ↺ 초기화
           </button>

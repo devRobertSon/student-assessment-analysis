@@ -41,6 +41,8 @@ export default function Select({
   const [active, setActive] = useState(-1);
   /** 찾는 칸에 친 글자. searchable 일 때만 쓴다. */
   const [query, setQuery] = useState('');
+  /** 찾는 칸에 초점이 있는가. 초점만으로는 목록을 열지 않고, 글자를 치거나 화살표를 눌러야 연다. */
+  const [focused, setFocused] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const picked = options.find((o) => o.value === value);
@@ -115,7 +117,8 @@ export default function Select({
   return (
     <div className="sel" ref={boxRef}>
       {searchable ? (
-        // 칸을 누르면 고른 이름이 흐린 안내 글로 물러나고 바로 칠 수 있다.
+        // 칸을 누르면 고른 이름이 흐린 안내 글로 물러나고 바로 칠 수 있다(목록은 아직 안 연다).
+        // 글자를 치면 그때 목록이 열리고, 오른쪽 화살표를 누르면 치지 않아도 목록이 열린다.
         // 아무것도 안 치고 나가면 고른 이름이 그대로 남는다.
         <div className={`sel-field sel-find ${disabled ? 'off' : ''}`}>
           <input
@@ -125,10 +128,9 @@ export default function Select({
             aria-expanded={open}
             aria-autocomplete="list"
             disabled={disabled}
-            value={open ? query : picked?.label ?? ''}
-            placeholder={open && picked ? picked.label : placeholder}
-            onFocus={() => setOpen(true)}
-            onClick={() => setOpen(true)}
+            value={focused || open ? query : picked?.label ?? ''}
+            placeholder={(focused || open) && picked ? picked.label : placeholder}
+            onFocus={() => setFocused(true)}
             onChange={(e) => {
               setQuery(e.target.value);
               setOpen(true);
@@ -137,10 +139,22 @@ export default function Select({
             }}
             onKeyDown={onKey}
             onBlur={(e) => {
+              setFocused(false);
               if (!boxRef.current?.contains(e.relatedTarget as Node)) close();
             }}
           />
-          {chevron}
+          <button
+            type="button"
+            className="sel-chev"
+            aria-label={open ? '목록 닫기' : '목록 열기'}
+            tabIndex={-1}
+            disabled={disabled}
+            // 누르는 동안 찾는 칸이 초점을 잃어 목록이 닫히지 않게
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => (open ? close() : setOpen(true))}
+          >
+            {chevron}
+          </button>
         </div>
       ) : (
         <button

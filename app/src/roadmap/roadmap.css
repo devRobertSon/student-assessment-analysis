@@ -1259,5 +1259,13 @@
   color: #c9d6ef;
 }
 .rm .chip.student-pick > div {
-  min-width: 190px;
+  min-width: 0;
+}
+.rm .chip.student-pick .sel-field {
+  min-width: 0;
+  padding: 5px 6px 5px 10px;
+  border-radius: 999px;
+}
+.rm .chip.student-pick .sel-find input[type='text'] {
+  width: 6.5em;
 }
