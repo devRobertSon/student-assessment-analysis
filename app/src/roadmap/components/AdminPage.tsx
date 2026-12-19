@@ -112,8 +112,9 @@ export default function AdminPage({ store, onChange }: Props) {
   };
 
   const resetAll = () => {
-    if (!confirm('모든 과목 설정을 기본값으로 되돌릴까요?')) return;
-    onChange(defaultStore());
+    if (!confirm('모든 과목 설정(과정·수업 시간·입시 단계)을 기본값으로 되돌릴까요?\n\n학생별 상담 상태는 그대로 남습니다.')) return;
+    // 학생별 상담 상태(consults)는 과정 설정이 아니므로 지우지 않는다
+    onChange({ ...defaultStore(), consults: store.consults ?? {} });
   };
 
   // ── 학교별 여정 단계·시험 편집 ────────────────────────

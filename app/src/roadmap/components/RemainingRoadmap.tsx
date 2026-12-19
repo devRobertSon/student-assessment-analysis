@@ -324,8 +324,10 @@ export default function RemainingRoadmap({
     if (c.subject === '수학') return mathLaneOf(c) === '교과' && seq < mathCurrent;
     return seq < sciCurrent;
   };
-  /** 다른 학교에서만 기본인 '전체' 과정(예: 영재학교에서 본 탐구력 수학) */
-  const isOtherTrackDefault = (c: Course) => c.track === '전체' && !!c.defaultTracks && !c.defaultTracks.includes(track);
+  /** 이 학교 전용의 같은 이름 과정이 따로 있는가(예: 과학고에서 본 '전체' 창의력 수학 2단계 ↔ 과학고 창의력 수학 2단계) */
+  const hasOwnTwin = (c: Course) => [...courses, ...hiddenCourses].some((x) => x.id !== c.id && x.track === track && x.name === c.name);
+  /** 다른 학교에서만 기본인 '전체' 과정(예: 영재학교에서 본 탐구력 수학). 이 학교 전용 쌍둥이가 있으면 그쪽만 후보로 둔다 */
+  const isOtherTrackDefault = (c: Course) => c.track === '전체' && !!c.defaultTracks && !c.defaultTracks.includes(track) && !hasOwnTwin(c);
   /** 이미 끝난 특화 과정(예: 중2 8월 학생의 창의력 수학 1단계) */
   const isDoneSpec = (c: Course) => c.track !== '공통' && visibleForTrack(c, track) && courseStatus(c, atIdx) === '완료';
   const hiddenIds = new Set(hiddenCourses.map((c) => c.id));
@@ -335,7 +337,7 @@ export default function RemainingRoadmap({
       if (c.track === '공통' && c.subject === '수학') return MATH_LANES.indexOf(mathLaneOf(c)) < visibleLaneCount; // 아직 열지 않은 레인 제외
       if (c.track === '공통') return true;
       // '전체' 특강 중 이 학교 전용(기간이 다른) 같은 이름 과정이 있으면 후보에서 뺀다 — 예: 영재학교·과학고의 천체/유전/물리화학 특강
-      if (c.track === '전체' && [...courses, ...hiddenCourses].some((x) => x.id !== c.id && x.track === track && x.name === c.name)) return false;
+      if (c.track === '전체' && hasOwnTwin(c)) return false;
       return forTrack(c, track);
     }),
     // (B) 지난 진도의 교과, (C) 다른 학교 기본인 '전체' 특화, (D) 이미 끝난 특화 — 로드맵에 안 보이지만 넣을 수 있게

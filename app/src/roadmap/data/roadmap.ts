@@ -193,9 +193,9 @@ export const TRACK_COURSES: Course[] = [
     start: { grade: '중3', month: 7 }, end: { grade: '중3', month: 7 }, schedule: [{ day: '월', start: '18:00', end: '20:00' }, { day: '목', start: '18:00', end: '20:00' }] },
 
   // ── 모든 학교 공통 특화('전체'): 기본 로드맵에는 없고 '추가 과목'(특화 수학/특화 과학)에서 끌어다 넣는다 ──
-  // 특화 수학 (창의력 수학 2단계 중3 1~6월[=중2 1월~중3 6월], 탐구력 수학 중3 3~8월 — 과학고는 기본 로드맵, 그 외는 추가 과목)
-  { id: 'all_chang2', name: '창의력 수학 2단계', track: '전체', subject: '수학', type: '영재학교입시',
-    start: { grade: '중2', month: 1 }, end: { grade: '중3', month: 6 }, schedule: defaultScheduleFor('수학', '월수', '18:00') },
+  // 특화 수학 (창의력 수학 2단계 중2 7월~중3 6월 — 영재학교는 기본 로드맵, 그 외는 추가 과목. 탐구력 수학 중3 3~8월 — 과학고는 기본 로드맵, 그 외는 추가 과목)
+  { id: 'all_chang2', name: '창의력 수학 2단계', track: '전체', subject: '수학', type: '영재학교입시', defaultTracks: ['영재학교'],
+    start: { grade: '중2', month: 7 }, end: { grade: '중3', month: 6 }, schedule: defaultScheduleFor('수학', '월수', '18:00') },
   { id: 'all_inquiry_math', name: '탐구력 수학', track: '전체', subject: '수학', type: '과학고입시', defaultTracks: ['과학고'],
     start: { grade: '중3', month: 3 }, end: { grade: '중3', month: 8 }, schedule: defaultScheduleFor('수학', '화목', '18:00') },
   { id: 'all_adv_math1', name: '심화 수학 1', track: '전체', subject: '수학', type: '영재학교입시',
@@ -218,11 +218,12 @@ export const TRACK_COURSES: Course[] = [
     start: { grade: '중2', month: 10 }, end: { grade: '중2', month: 11 }, schedule: [{ day: '수', start: '18:00', end: '20:00' }] },
   { id: 'yj_phys_chem_review', name: '물리화학 사고력 특강', short: '물화특강', track: '전체', subject: '과학', type: '영재학교입시',
     start: { grade: '중3', month: 9 }, end: { grade: '중3', month: 10 }, schedule: [{ day: '일', start: '10:00', end: '13:00' }] },
-  // 과학고 · 수학 (창의력 수학 1단계 중2 7월~중3 2월, 2단계 중3 1~6월. 탐구력 수학은 위 '전체' 과정이 과학고 기본)
+  // 과학고 · 수학 (창의력 수학 1단계 중2 7월~중3 2월. 2단계는 중2 7월~중3 6월이지만 기본 로드맵에는 없고 접어 둔다(추가 과목).
+  //   탐구력 수학은 위 '전체' 과정이 과학고 기본)
   { id: 'sg_chang1', name: '창의력 수학 1단계', track: '과학고', subject: '수학', type: '과학고입시',
     start: { grade: '중2', month: 7 }, end: { grade: '중2', month: 2 }, schedule: [{ day: '월', start: '17:00', end: '19:00' }] },
-  { id: 'sg_chang2', name: '창의력 수학 2단계', track: '과학고', subject: '수학', type: '과학고입시',
-    start: { grade: '중2', month: 1 }, end: { grade: '중3', month: 6 }, schedule: [{ day: '목', start: '17:00', end: '20:00' }] },
+  { id: 'sg_chang2', name: '창의력 수학 2단계', track: '과학고', subject: '수학', type: '과학고입시', folded: true,
+    start: { grade: '중2', month: 7 }, end: { grade: '중3', month: 6 }, schedule: [{ day: '목', start: '17:00', end: '20:00' }] },
   { id: 'sg_hs_math_info_review', name: '고등수학 및 정보 총정리', track: '과학고', subject: '수학', type: '과학고내신',
     start: { grade: '중3', month: 12 }, end: { grade: '중3', month: 2 }, schedule: [{ day: '토', start: '15:00', end: '18:00' }] },
   // 과학고 · 과학 (중3 7~8월 중등심화과학: 과학고는 기본 로드맵, 그 외 학교는 추가 과목의 특화 과학에서 넣음)
