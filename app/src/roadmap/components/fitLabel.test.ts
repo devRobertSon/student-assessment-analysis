@@ -34,7 +34,14 @@ describe('defaultHiddenIds — 수학 교과는 공통수학2까지만 기본 �
     const plain = all.filter((c) => !c.defaultTracks);
     const byTrack = all.filter((c) => c.defaultTracks);
     expect(plain.every((c) => hidden.has(c.id))).toBe(true);
-    expect(byTrack.map((c) => c.name)).toEqual(['탐구력 수학', '중등심화과학 (중3 7~8월)']);
+    expect(byTrack.map((c) => c.name)).toEqual(['창의력 수학 2단계', '탐구력 수학', '중등심화과학 (중3 7~8월)']);
+    // 창의력 수학 2단계: 영재학교는 기본 로드맵(중2 7월~중3 6월), 과학고는 전용 과정이 접혀 있다(기간 같음)
+    const yjChang2 = all.find((c) => c.name === '창의력 수학 2단계')!;
+    expect(yjChang2.defaultTracks).toEqual(['영재학교']);
+    expect([yjChang2.start, yjChang2.end]).toEqual([{ grade: '중2', month: 7 }, { grade: '중3', month: 6 }]);
+    const sgChang2 = cs.find((c) => c.track === '과학고' && c.name === '창의력 수학 2단계')!;
+    expect(hidden.has(sgChang2.id)).toBe(true);
+    expect([sgChang2.start, sgChang2.end]).toEqual([{ grade: '중2', month: 7 }, { grade: '중3', month: 6 }]);
     expect(byTrack.every((c) => !hidden.has(c.id))).toBe(true); // 숨김이 아니라 학교에 따라 visibleForTrack 이 판단
     // 영재학교 기본 로드맵 과정은 접히지 않는다
     expect(cs.filter((c) => c.track === '영재학교').some((c) => hidden.has(c.id))).toBe(false);
