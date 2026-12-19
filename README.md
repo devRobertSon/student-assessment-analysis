@@ -1,8 +1,8 @@
 # student-assessment-analysis
 
-진단평가를 학생별로 채점하고, **유형별 강점·약점 리포트**를 만드는 웹앱입니다.
+진단평가를 학생별로 채점하고, **유형별 강점·약점 리포트**를 만드는 웹앱입니다. 여기에 **입시 상담 로드맵**(목표 학교까지 남은 과목 로드맵 + 이번 달 시간표)이 탭으로 들어 있습니다.
 
-`alpha-sodam-academy-schedule`의 평가 기능만 떼어내 만들었습니다. 로드맵·시간표 기능은 포함하지 않습니다.
+`alpha-sodam-academy-schedule`의 평가 기능만 떼어내 만들었고, 로드맵·시간표 기능은 `academy-schedule-generator`에서 그대로 옮겨 왔습니다(`app/src/roadmap/`).
 
 - 배포: https://devrobertson.github.io/student-assessment-analysis/
 - 방식: GitHub Pages `Deploy from a branch` → `main` / `docs` (GitHub Actions 사용 안 함)
@@ -12,12 +12,19 @@
 ```
 app/          소스 (Vite + React + TypeScript)
   src/
-    App.tsx           탭 4개: 학생 관리 · 시험지 관리 · 채점 입력 · 리포트
+    App.tsx           탭: 홈 · 학생 · 리포트 · 로드맵 · 채점 · 시험지 · 유형 분석 · 로드맵 관리 · 사용법
     components/       화면 컴포넌트
     lib/
       assessment.ts   데이터 모델 · CSV 파싱 · 유형별 집계
       cloud.ts        구글 로그인 + Firestore 동기화
       firebase.ts     Firebase 초기화
+    roadmap/          입시 상담 로드맵(academy-schedule-generator 에서 통합)
+      RoadmapPage.tsx 로드맵 탭(상담 화면)
+      data/roadmap.ts 과정·입시 단계 기본 데이터 (학교별 특화·교과·특강)
+      lib/logic.ts    남은 과목·교과 배치·시간표 계산
+      lib/store.ts    과정·여정 데이터 저장(localStorage) + JSON
+      components/     로드맵 SVG · 시간표 · 관리 화면 등
+      roadmap.css     로드맵 전용 스타일(.rm 아래로 범위 한정)
 docs/         빌드 결과물 (GitHub Pages가 서빙. 직접 편집하지 말 것)
 ```
 
@@ -39,8 +46,10 @@ Node.js 20 이상이 필요합니다.
 
 | 저장소 | 위치 | 비고 |
 | --- | --- | --- |
-| 브라우저 | `localStorage` 키 `sda.assess.v1` | 로그인 없이도 동작 |
-| 클라우드 | Firestore `sync/diagnostic-assessment` | 구글 로그인 시 기기 간 동기화 |
+| 브라우저 | `localStorage` 키 `sda.assess.v1` (평가) · `sda.roadmap.v1` (로드맵 과정·여정) | 로그인 없이도 동작 |
+| 클라우드 | Firestore `sync/diagnostic-assessment` (평가) · `sync/roadmap` (로드맵) | 구글 로그인 시 기기 간 동기화 |
+
+로드맵 탭의 **학생별 상담 상태**(목표 학교, 블록 이동, 추가/제거 등)는 클라우드에 올라가지 않고, 로드맵 탭의 [저장] 버튼으로 받는 JSON 파일에만 담깁니다.
 
 Firebase는 **이 앱 전용 프로젝트**를 씁니다 (`alpha-sodam-academy-schedule`의 `sodam-alpha`와 분리).
 
