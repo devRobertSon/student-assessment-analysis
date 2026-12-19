@@ -1,0 +1,1248 @@
+/* 로드맵 모듈 스타일 — academy-schedule-generator 에서 가져와 .rm 아래로 범위를 한정한 것(자동 변환, 직접 편집 가능) */
+.rm {
+  /* 알파학원 로고 팔레트 */
+  --navy: #1d2260;
+  --royal: #1f4daf;
+  --sky: #2f9fe3;
+  --sky-2: #3db4f2;
+  --blue-text: #0b4e9f;
+  --tint: #e9f3fc;
+  --tint-2: #f3f8fd;
+  --grad: linear-gradient(135deg, #3db4f2 0%, #1f4daf 45%, #1d2260 100%);
+
+  --bg: #f5f8fc;
+  --card: #ffffff;
+  --ink: #1a2340;
+  --muted: #5b6b85;
+  --line: #d9e3f0;
+  --line-2: #eaf0f7;
+  --accent: #e2574c; /* 경고·선택·제거 */
+  --accent-soft: #fdeceb;
+  --shadow: 0 8px 24px rgba(29, 34, 96, 0.07);
+}
+
+.rm * {
+  box-sizing: border-box;
+}
+.rm,
+.rm {
+  margin: 0;
+  padding: 0;
+}
+.rm {
+  font-family: 'Noto Sans KR', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.rm button,
+.rm input,
+.rm select {
+  font-family: inherit;
+}
+
+.rm .app {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 14px 18px 40px;
+}
+
+/* ── 헤더 ─────────────────────────────────── */
+.rm .app-header {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.rm .app-header::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: var(--grad);
+}
+.rm .brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.rm .logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+.rm .logo img {
+  height: 40px;
+  width: auto;
+  display: block;
+}
+.rm .logo .mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--grad);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font: italic 900 24px Georgia, 'Times New Roman', serif;
+}
+.rm .logo b {
+  display: block;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--blue-text);
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.rm .logo small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rm .page-nav {
+  display: flex;
+  gap: 6px;
+  margin-left: 6px;
+}
+.rm .page-nav button {
+  padding: 7px 16px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.rm .page-nav button.active {
+  background: var(--royal);
+  color: #fff;
+  border-color: var(--royal);
+}
+.rm .file-bar {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.rm .file-bar button,
+.rm .export-inline button {
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.rm .file-bar button.primary {
+  background: var(--royal);
+  color: #fff;
+  border-color: var(--royal);
+}
+.rm .export-inline {
+  display: flex;
+  gap: 6px;
+}
+.rm .export-inline button.sky {
+  background: var(--sky);
+  color: #fff;
+  border-color: var(--sky);
+}
+.rm .export-inline button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── 상담 정보 칩 바 ─────────────────────── */
+.rm .chip-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 2px 12px;
+}
+.rm .chip-bar .who {
+  font-weight: 700;
+  font-size: 15px;
+  margin-right: 4px;
+}
+.rm .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--tint);
+  border: 1px solid #cfe3f7;
+  color: var(--blue-text);
+  border-radius: 999px;
+  padding: 4px 6px 4px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.rm .chip .k {
+  color: var(--muted);
+  font-weight: 500;
+}
+.rm .chip input {
+  border: none;
+  background: transparent;
+  color: var(--blue-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 2px 4px;
+  outline: none;
+  max-width: 180px;
+}
+.rm .chip input::placeholder {
+  color: #7d9cc4;
+  font-weight: 500;
+}
+/* 칩 안의 셀렉트: 브라우저 기본 박스 대신 칩과 한 몸처럼 */
+.rm .chip select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%230B4E9F' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+    no-repeat right 6px center;
+  color: var(--blue-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 2px 20px 2px 4px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+  max-width: 180px;
+}
+.rm .chip select:hover {
+  background-color: rgba(47, 159, 227, 0.14);
+}
+.rm .chip select:focus-visible {
+  box-shadow: 0 0 0 2px rgba(47, 159, 227, 0.45);
+}
+/* 열리는 목록(옵션) — 기본 스타일이 허용되는 범위 */
+.rm .chip select option {
+  color: var(--ink);
+  background: #fff;
+  font-weight: 500;
+  padding: 6px 10px;
+}
+.rm .chip select option:checked {
+  background: var(--tint);
+  color: var(--blue-text);
+  font-weight: 700;
+}
+/* Chrome 커스터마이즈 셀렉트 지원 시: 목록 자체를 둥글고 브랜드색으로 */
+@supports (appearance: base-select) {
+  .rm .chip select,
+.rm .chip select::picker(select) {
+    appearance: base-select;
+  }
+  .rm .chip select {
+    background-image: none;
+    padding-right: 6px;
+  }
+  .rm .chip select::picker-icon {
+    content: '';
+    width: 10px;
+    height: 6px;
+    margin-left: 6px;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%230B4E9F' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+      no-repeat center;
+    transition: transform 0.15s;
+  }
+  .rm .chip select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+  .rm .chip select::picker(select) {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 6px;
+    margin-top: 6px;
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(29, 34, 96, 0.18);
+    min-width: anchor-size(width);
+  }
+  .rm .chip select option {
+    border-radius: 8px;
+    padding: 7px 12px;
+  }
+  .rm .chip select option:hover,
+.rm .chip select option:focus-visible {
+    background: var(--tint-2);
+  }
+  .rm .chip select option:checked {
+    background: var(--tint);
+    color: var(--blue-text);
+  }
+  .rm .chip select option::checkmark {
+    display: none;
+  }
+}
+.rm .chip.target {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+.rm .chip.target .k {
+  color: #c9d6ef;
+}
+.rm .chip.target select {
+  color: #fff;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+.rm .chip.target select:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+.rm .chip.target select option {
+  color: var(--ink);
+}
+@supports (appearance: base-select) {
+  .rm .chip.target select {
+    background-image: none;
+  }
+  .rm .chip.target select::picker-icon {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  }
+}
+.rm .chip.ghost {
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* 목표 학교: 펼친 버튼 묶음 */
+.rm .seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--tint);
+  border: 1px solid #cfe3f7;
+  border-radius: 999px;
+  padding: 3px 4px 3px 12px;
+}
+.rm .seg .k {
+  color: var(--muted);
+  font-size: 13px;
+  margin-right: 4px;
+}
+.rm .seg button {
+  border: none;
+  background: transparent;
+  color: var(--blue-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.rm .seg button:hover {
+  background: rgba(31, 77, 175, 0.1);
+}
+.rm .seg button.on {
+  background: var(--navy);
+  color: #fff;
+}
+/* 시험 일정 줄: 목표 학교 줄과 사이를 띄움 (.hero .chip-bar { margin: 0 } 보다 우선) */
+.rm .hero .chip-bar.exam-bar {
+  margin-top: 14px;
+}
+
+/* 로드맵 아래 '숨긴 과목' 서랍 */
+.rm .hidden-courses {
+  margin-top: 8px;
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+}
+.rm .hc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--blue-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.rm .hc-toggle:hover {
+  background: var(--tint);
+}
+.rm .hc-toggle .arrow {
+  width: 14px;
+  display: inline-block;
+  text-align: center;
+}
+.rm .hc-toggle small {
+  color: var(--muted);
+  font-weight: 500;
+  margin-left: 4px;
+}
+.rm .hc-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px 8px 28px;
+}
+.rm .hc-chip {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.rm .hc-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(29, 34, 96, 0.18);
+}
+.rm .hc-chip {
+  cursor: grab;
+  user-select: none;
+}
+/* 지난 진도를 다시 듣는 후보(↻): 점선 테두리 */
+.rm .hc-chip.retake {
+  border-style: dashed;
+  border-color: rgba(0, 0, 0, 0.35);
+}
+.rm .hc-chip.retake small {
+  font-weight: 500;
+  opacity: 0.8;
+}
+/* 추가 과목: 레인/과목별 묶음 */
+.rm .hc-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px 8px 28px;
+}
+.rm .hc-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.rm .hc-group .hc-list {
+  padding: 0;
+}
+.rm .hc-group-label {
+  flex: 0 0 96px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-top: 7px;
+}
+.rm .hc-hint {
+  font-size: 12px;
+  margin-top: 4px;
+}
+/* 끌고 가는 칩 */
+.rm .hc-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(29, 34, 96, 0.28);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+/* 세션을 따로 움직이는(분리된) 교과 수학 블록 표시 */
+.rm .tt-unlinked {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.75);
+  color: #7b1e1e;
+  border: 1px dashed rgba(123, 30, 30, 0.5);
+  line-height: 14px;
+}
+/* 팝업: 체크박스 한 줄 */
+.rm .modal-check {
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rm .modal-check input {
+  margin-top: 3px;
+}
+.rm .modal-check small {
+  display: block;
+  font-weight: 400;
+}
+
+/* 시간표 블록 선택 시 위/아래 시간 조절 손잡이 */
+.rm .tt-resize {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.rm .tt-resize.top {
+  top: 0;
+}
+.rm .tt-resize.bottom {
+  bottom: 0;
+}
+.rm .tt-resize::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 22px;
+  height: 3px;
+  margin-left: -11px;
+  border-radius: 2px;
+  background: rgba(226, 87, 76, 0.9);
+}
+.rm .tt-resize.bottom::after {
+  top: auto;
+  bottom: 2px;
+}
+
+/* ── 카드 ─────────────────────────────────── */
+.rm .card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin: 0 0 12px;
+  box-shadow: var(--shadow);
+}
+.rm .card h2 {
+  font-size: 16px;
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rm .num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--blue-text);
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 900;
+}
+.rm .muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rm .card > p.muted {
+  margin: -4px 0 10px;
+}
+
+/* ── 로드맵(히어로) ───────────────────────── */
+.rm .roadmap-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.rm .roadmap-svg {
+  display: block;
+}
+
+/* ── 시간표 + 수업 목록 2단 ───────────────── */
+/* 시간표 + 수업 목록: 표는 고정 폭, 넓어지면 바깥 여백이 늘고 둘 사이 간격은 그대로 */
+.rm .tt-layout {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 14px;
+}
+.rm .tt-main {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.rm .tt-side {
+  flex: 0 0 300px;
+}
+.rm .tt-scroll {
+  width: fit-content;
+  max-width: 100%;
+}
+/* 왼쪽 시간 열(sticky) */
+.rm .tt-timecol {
+  z-index: 20;
+  background: #fff;
+  border-right: 1px solid #d9e3f0;
+  box-sizing: border-box;
+}
+/* 로드맵: 왼쪽 과목 종류 열(sticky 오버레이) + 본체 */
+.rm .roadmap-inner {
+  display: flex;
+  align-items: flex-start;
+}
+.rm .roadmap-left {
+  display: block;
+}
+.rm .tt-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rm .month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.rm .month-nav button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.rm .month-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.rm .month-label {
+  font-weight: 800;
+  font-size: 17px;
+  min-width: 170px;
+  text-align: center;
+  color: var(--blue-text);
+}
+.rm .tt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  font-size: 12.5px;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+.rm .swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.rm .hint {
+  color: var(--muted);
+}
+.rm .tt-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.rm .tt-grid {
+  background: #fff;
+}
+.rm .tt-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--blue-text);
+  background: var(--tint);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.rm .tt-time-label {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-right: 6px;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rm .side-box {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--tint-2);
+}
+.rm .side-box strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--blue-text);
+  margin-bottom: 6px;
+}
+.rm .conflict-box {
+  background: var(--accent-soft);
+  border: 1px solid #f3b4ad;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #8a241c;
+}
+.rm .conflict-box ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.rm .lesson-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.rm .lesson-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.rm .lesson-list li:last-child {
+  border-bottom: none;
+}
+.rm .lesson-list .dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+/* ── 버튼 공통 ────────────────────────────── */
+.rm .mini {
+  margin-left: 6px;
+  padding: 2px 9px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  cursor: pointer;
+}
+.rm .mini.ghost {
+  color: var(--muted);
+}
+
+/* ── 내보내기 요약(인쇄 전용) ─────────────── */
+.rm .export-region {
+  background: transparent;
+}
+.rm .export-summary {
+  display: none;
+}
+.rm .gen-date {
+  color: var(--muted);
+}
+
+.rm .app-footer {
+  margin: 16px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ── 관리 페이지 ──────────────────────────── */
+.rm .admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.rm .admin-toolbar button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.rm .admin-toolbar button.primary {
+  background: var(--royal);
+  color: #fff;
+  border-color: var(--royal);
+}
+.rm .admin-toolbar button.ghost {
+  color: var(--muted);
+}
+.rm .admin-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.rm .admin-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.rm .admin-table th,
+.rm .admin-table td {
+  border-bottom: 1px solid var(--line-2);
+  padding: 6px 7px;
+  text-align: left;
+  vertical-align: top;
+}
+.rm .admin-table tbody tr:hover {
+  background: var(--tint-2);
+}
+.rm .admin-table th {
+  background: var(--tint);
+  color: var(--blue-text);
+  font-weight: 700;
+  position: sticky;
+  top: 0;
+}
+.rm .admin-table input,
+.rm .admin-table select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  background: #fff;
+  max-width: 130px;
+}
+.rm .admin-table input[type='time'] {
+  max-width: 96px;
+}
+.rm .admin-table .ym {
+  display: flex;
+  gap: 3px;
+}
+.rm .admin-table .del,
+.rm .session-row .del {
+  border: 1px solid #f3b4ad;
+  background: var(--accent-soft);
+  color: #8a241c;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 3px 8px;
+}
+.rm .sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rm .session-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.rm .session-row span {
+  color: var(--muted);
+}
+.rm .session-row .del {
+  padding: 2px 7px;
+}
+
+/* ── 블록 편집 팝업 ────────────────────────── */
+.rm .modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(29, 34, 96, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+.rm .modal {
+  background: #fff;
+  border-radius: 14px;
+  padding: 18px 20px;
+  width: min(520px, 100%);
+  box-shadow: 0 16px 48px rgba(29, 34, 96, 0.3);
+  border-top: 4px solid var(--royal);
+}
+.rm .modal h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  color: var(--blue-text);
+}
+.rm .modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.rm .modal-field > input {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 400;
+}
+.rm .modal .session-row select,
+.rm .modal .session-row input {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 7px;
+  font-size: 13px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 400;
+}
+.rm .modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.rm .modal-actions button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.rm .modal-actions button.primary {
+  background: var(--royal);
+  color: #fff;
+  border-color: var(--royal);
+}
+.rm .modal-actions button.danger {
+  margin-left: auto;
+  border-color: #f3b4ad;
+  background: var(--accent-soft);
+  color: #8a241c;
+}
+
+/* ── 반응형 ───────────────────────────────── */
+@media (max-width: 900px) {
+  .rm .tt-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rm .tt-side {
+    flex-basis: auto;
+  }
+}
+@media (max-width: 640px) {
+  .rm .app {
+    padding: 10px 12px 32px;
+  }
+  .rm .file-bar {
+    margin-left: 0;
+  }
+  .rm .chip select {
+    max-width: 140px;
+  }
+}
+
+/* ── 인쇄 / PDF ───────────────────────────── */
+@media print {
+  .rm .no-print {
+    display: none !important;
+  }
+  .rm {
+    background: #fff;
+  }
+  .rm .app {
+    max-width: none;
+    padding: 0;
+  }
+  .rm .card {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0 0 12px;
+    break-inside: avoid;
+  }
+  .rm .export-summary {
+    display: block;
+    padding: 0 0 10px;
+    border-bottom: 2px solid var(--royal);
+    margin-bottom: 10px;
+  }
+  .rm .export-summary h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    color: var(--blue-text);
+  }
+  .rm .export-summary p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .rm .roadmap-scroll,
+.rm .tt-scroll {
+    overflow: visible;
+    border: none;
+  }
+  .rm .roadmap-svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .rm .tt-side {
+    flex-basis: 260px;
+  }
+  .rm .tt-timecol,
+.rm .roadmap-left {
+    position: static !important;
+  }
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+}
+
+/* 칩 셀렉트 화살표 세로 정렬 */
+.rm .chip select {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.3;
+}
+@supports (appearance: base-select) {
+  .rm .chip select::picker-icon {
+    align-self: center;
+  }
+}
+
+/* ── A안: 히어로 + 여정 요약 ───────────────── */
+.rm .hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px 14px;
+  margin: 0 0 12px;
+  box-shadow: var(--shadow);
+}
+.rm .hero-l {
+  min-width: 0;
+  flex: 1;
+}
+.rm .hero h2 {
+  margin: 2px 0 10px;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.rm .hero .chip-bar {
+  margin: 0;
+}
+.rm .hero-r {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex: none;
+}
+.rm .hero-r button,
+.rm .hero-r .export-inline button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.rm .hero-r button.primary {
+  background: var(--royal);
+  color: #fff;
+  border-color: var(--royal);
+}
+.rm .eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sky);
+  font-weight: 700;
+}
+.rm .card-head {
+  margin-bottom: 10px;
+}
+.rm .card-head h2 {
+  margin: 0;
+}
+.rm .chip.stat {
+  background: #fff;
+  border-color: var(--navy);
+  color: var(--navy);
+  padding-right: 12px;
+}
+.rm .chip.stat b {
+  color: var(--royal);
+}
+
+.rm .journey-next {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.rm .jn {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--sky);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--tint-2);
+  min-width: 0;
+}
+.rm .jn.next {
+  border-left-color: var(--royal);
+}
+.rm .jn.exam {
+  border-left-color: var(--navy);
+}
+.rm .jn-k {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.rm .jn > b {
+  display: block;
+  font-size: 15px;
+  margin: 2px 0 4px;
+  color: var(--ink);
+}
+.rm .jn p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.rm .jn ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.rm .jn li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 12.5px;
+}
+.rm .jn li:last-child {
+  border-bottom: none;
+}
+.rm .jn li b {
+  font-size: 13px;
+}
+.rm .jn li span {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.rm .jn li em {
+  font-style: normal;
+  color: var(--royal);
+  font-weight: 700;
+}
+
+/* ── 관리: 단계·시험 편집 ─────────────────── */
+.rm .admin-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 12px;
+}
+.rm .admin-plans fieldset {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px 12px;
+  margin: 0;
+}
+.rm .admin-plans legend {
+  font-weight: 800;
+  color: var(--blue-text);
+  padding: 0 6px;
+}
+.rm .plan-group {
+  margin-bottom: 8px;
+}
+.rm .plan-title {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 700;
+  margin: 4px 0;
+}
+.rm .plan-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 0;
+  flex-wrap: wrap;
+}
+.rm .plan-row input {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  width: 150px;
+}
+.rm .plan-row .ym select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 4px;
+  font-size: 12px;
+  background: #fff;
+}
+.rm .plan-row span {
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .rm .journey-next {
+    grid-template-columns: 1fr;
+  }
+  .rm .hero {
+    flex-direction: column;
+  }
+  .rm .hero-r {
+    justify-content: flex-start;
+  }
+}
+@media print {
+  .rm .journey-next {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* 이 앱(student-assessment-analysis) 안에서 로드맵 화면을 감싸는 래퍼 */
+.rm.rm-page {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  background: transparent;
+}

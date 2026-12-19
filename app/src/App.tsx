@@ -14,20 +14,30 @@ import ManualPage from './components/ManualPage';
 import TypesPage from './components/TypesPage';
 import { canLeave } from './lib/leaveGuard';
 import { useSessionState } from './lib/sessionState';
+// 입시 상담 로드맵(academy-schedule-generator 에서 통합). 과정·여정 데이터는 Firestore 'sync/roadmap' 문서로 동기화한다.
+import RoadmapPage from './roadmap/RoadmapPage';
+import RoadmapAdminPage from './roadmap/components/AdminPage';
+import { loadStore as loadRoadmap, saveStore as saveRoadmap } from './roadmap/lib/store';
+import './roadmap/roadmap.css';
 
-type View = 'home' | 'students' | 'exams' | 'grading' | 'report' | 'types' | 'manual';
+type View = 'home' | 'students' | 'exams' | 'grading' | 'report' | 'types' | 'manual' | 'roadmap' | 'roadmapAdmin';
 
 // 메뉴 차례는 하는 일의 차례다. 학생을 고르고 리포트를 보고, 채점하고, 시험지는
-// 가끔 본다(2026-10-14 원장님 말씀).
+// 가끔 본다(2026-10-14 원장님 말씀). 로드맵은 상담 때 쓰므로 리포트 다음에 둔다.
 const NAV: { key: View; label: string }[] = [
   { key: 'home', label: '홈' },
   { key: 'students', label: '학생' },
   { key: 'report', label: '리포트' },
+  { key: 'roadmap', label: '로드맵' },
   { key: 'grading', label: '채점' },
   { key: 'exams', label: '시험지' },
   { key: 'types', label: '유형 분석' },
+  { key: 'roadmapAdmin', label: '로드맵 관리' },
   { key: 'manual', label: '사용법' },
 ];
+
+/** 로드맵 과정·여정 데이터의 Firestore 문서 이름(평가 데이터 'diagnostic-assessment' 와 분리) */
+const ROADMAP_DOC = 'roadmap';
 
 /** 주소 끝(#grading)에서 보던 화면을 읽는다. 없거나 모르는 이름이면 홈. */
 function viewFromHash(): View {
@@ -41,6 +51,8 @@ export default function App() {
     loadAssessment,
     saveAssessment
   );
+  // 로드맵 과정·여정 데이터: 평가 데이터와 같은 방식(로컬 즉시 저장 + 로그인 시 Firestore 실시간 동기화)
+  const { value: roadmap, setValue: setRoadmap } = useCloudDoc(ROADMAP_DOC, loadRoadmap, saveRoadmap);
   const [view, setView] = useState<View>(viewFromHash);
   // F5 로 새로 불러와도 보던 화면에 머물도록 주소 끝에 적어 둔다. 방문 기록은
   // 쌓지 않고 바꿔 적기만 하므로, 뒤로 가기는 전처럼 사이트를 떠난다.
@@ -137,6 +149,26 @@ export default function App() {
       </header>
 
       {view === 'home' && <HomePage data={data} onGo={goHome} />}
+
+      {view === 'roadmap' && (
+        <main className="pane">
+          <RoadmapPage store={roadmap} setStore={setRoadmap} />
+        </main>
+      )}
+
+      {view === 'roadmapAdmin' && (
+        <main className="pane">
+          <div className="rm rm-page">
+            <section className="card">
+              <p className="muted">
+                과정의 개설 월·기간·요일·시작시간·담당 선생님과 학교별 입시 단계·시험을 편집합니다. 이 기기에 자동 저장되고, 로그인 중이면 다른 기기에도
+                동기화됩니다. JSON으로 백업할 수 있습니다.
+              </p>
+              <RoadmapAdminPage store={roadmap} onChange={setRoadmap} />
+            </section>
+          </div>
+        </main>
+      )}
 
       {view === 'students' && (
         <main className="pane">
