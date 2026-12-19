@@ -1,14 +1,20 @@
 // src/roadmap/RoadmapPage.tsx — 입시 상담 로드맵 화면(academy-schedule-generator 의 상담 페이지를 탭 하나로 옮긴 것)
 // 과정·여정 데이터(store)는 App 이 Firestore 'sync/roadmap' 문서와 동기화해서 내려준다.
-// 학생별 상담 상태(목표 학교·이동·추가/제거·레인·분리·다시 듣기)는 이 화면 안에만 있고 JSON 파일로 저장/불러오기 한다.
-import { useMemo, useRef, useState } from 'react';
+// 학생 탭의 학생을 고르면 이름·학년이 채워지고, 그 학생의 상담 상태(목표 학교·이동·추가/제거·레인·분리·다시 듣기)는
+// store.consults[학생 id] 에 자동 저장된다(로그인 시 기기 간 동기화). 학생을 고르지 않으면 이 화면 안에서만 유지되고,
+// 어느 쪽이든 JSON 파일로 저장/불러오기 할 수 있다.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ConsultForm, { ConsultInfo } from './components/ConsultForm';
 import RemainingRoadmap from './components/RemainingRoadmap';
 import MonthlyTimetable from './components/MonthlyTimetable';
 import JourneySummary from './components/JourneySummary';
 import ExportBar from './components/ExportBar';
+import Select from '../components/Select';
+import type { Student } from '../lib/assessment';
 import {
   Course,
+  GRADES,
+  Grade,
   MATH_GYO_SEQUENCE,
   SCI_GYO_SEQUENCE,
   TimeSlot,
@@ -21,17 +27,20 @@ import {
   ymLabel,
 } from './data/roadmap';
 import { journeySummary, nowIndex, remainingCourses } from './lib/logic';
-import { StoreData, defaultStore, mergePlans } from './lib/store';
+import { ConsultState, StoreData, defaultStore, mergePlans } from './lib/store';
 
 /** 상담 월 = 오늘의 실제 월(미래로 바꾸지 않음) */
 const THIS_MONTH = new Date().getMonth() + 1;
+
+const DEFAULT_MATH_IDX = MATH_GYO_SEQUENCE.indexOf('중3-2학기');
+const DEFAULT_SCI_IDX = SCI_GYO_SEQUENCE.indexOf('중2-2학기');
 
 const DEFAULT_CONSULT: ConsultInfo = {
   studentName: '',
   grade: '중1',
   month: THIS_MONTH,
-  mathIdx: MATH_GYO_SEQUENCE.indexOf('중3-2학기'),
-  sciIdx: SCI_GYO_SEQUENCE.indexOf('중2-2학기'),
+  mathIdx: DEFAULT_MATH_IDX,
+  sciIdx: DEFAULT_SCI_IDX,
 };
 
 /** 저장/불러오기 파일 형식: 과정·여정 데이터 + 이 학생의 상담 상태 (academy-schedule-generator 와 같은 형식) */
@@ -52,13 +61,29 @@ interface SavedFile {
   };
 }
 
+/** 학생 탭의 학년 문자열('중1' 등)을 로드맵 학년으로. 로드맵 범위(초5~중3) 밖이면 null */
+const toRoadmapGrade = (g: string | undefined): Grade | null => (g && (GRADES as string[]).includes(g) ? (g as Grade) : null);
+/** 학생 탭의 목표 고등학교 첫 항목이 로드맵 학교이면 그것으로 */
+const toTrack = (schools: string[] | undefined): Track | null => {
+  const hit = (schools ?? []).find((s) => (TRACKS as string[]).includes(s));
+  return hit ? (hit as Track) : null;
+};
+
 interface Props {
   store: StoreData;
   setStore: (next: StoreData) => void;
+  /** 학생 탭의 학생 목록(이름·학년·목표 학교). 여기서 고르면 이름·학년이 채워지고 상담 상태가 학생에 붙어 저장된다 */
+  students: Student[];
+  studentId: string;
+  setStudentId: (id: string) => void;
 }
 
-export default function RoadmapPage({ store, setStore }: Props) {
-  const updateCourses = (fn: (courses: Course[]) => Course[]) => setStore({ ...store, courses: fn(store.courses) });
+export default function RoadmapPage({ store, setStore, students, studentId, setStudentId }: Props) {
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const updateCourses = (fn: (courses: Course[]) => Course[]) => setStore({ ...storeRef.current, courses: fn(storeRef.current.courses) });
+
+  const student = students.find((s) => s.id === studentId);
 
   const [info, setInfo] = useState<ConsultInfo>(DEFAULT_CONSULT);
   const [track, setTrack] = useState<Track>('영재학교');
@@ -73,23 +98,97 @@ export default function RoadmapPage({ store, setStore }: Props) {
   const setForcedFor = (id: string, v: boolean) =>
     setForced((f) => (v ? (f.includes(id) ? f : [...f, id]) : f.filter((x) => x !== id)));
 
+  /** 현재 상담 상태를 학생에 붙여 저장할 형태로 */
+  const toConsultState = (): ConsultState => ({
+    track,
+    mathIdx: info.mathIdx,
+    sciIdx: info.sciIdx,
+    shifts,
+    slotOverrides,
+    hidden,
+    mathLaneCount,
+    unlinked,
+    forced,
+    updatedAt: new Date().toISOString(),
+  });
+  const applyConsultState = (c: ConsultState | undefined, s: Student | undefined, courses: Course[]) => {
+    setTrack(c?.track ?? toTrack(s?.targetSchools) ?? '영재학교');
+    setInfo({
+      studentName: s?.name ?? '',
+      grade: toRoadmapGrade(s?.grade) ?? '중1',
+      month: THIS_MONTH,
+      mathIdx: c?.mathIdx ?? DEFAULT_MATH_IDX,
+      sciIdx: c?.sciIdx ?? DEFAULT_SCI_IDX,
+    });
+    setShifts(c?.shifts ?? {});
+    setSlotOverrides(c?.slotOverrides ?? {});
+    setHidden(c?.hidden ?? defaultHiddenIds(courses));
+    setMathLaneCount(c?.mathLaneCount ?? 1);
+    setUnlinked(c?.unlinked ?? []);
+    setForced(c?.forced ?? []);
+  };
+
+  // 학생을 고르면: 이전 학생의 상태를 바로 저장하고, 새 학생의 저장된 상태(없으면 학생 정보로 기본값)를 편다
+  const persistNow = (id: string, state: ConsultState) => {
+    const cur = storeRef.current;
+    setStore({ ...cur, consults: { ...(cur.consults ?? {}), [id]: state } });
+  };
+  const pickStudent = (id: string) => {
+    if (studentId && studentId !== id) persistNow(studentId, toConsultState());
+    setStudentId(id);
+    const s = students.find((x) => x.id === id);
+    applyConsultState(storeRef.current.consults?.[id], s, storeRef.current.courses);
+  };
+  // 처음 열 때(또는 다른 화면에서 고른 학생이 있을 때) 그 학생의 상태를 편다
+  const openedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (openedFor.current === studentId) return;
+    openedFor.current = studentId;
+    if (studentId) applyConsultState(store.consults?.[studentId], student, store.courses);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId]);
+  // 학생 탭에서 이름·학년을 고치면 따라간다
+  useEffect(() => {
+    if (!student) return;
+    setInfo((i) => ({ ...i, studentName: student.name, grade: toRoadmapGrade(student.grade) ?? i.grade }));
+  }, [student?.name, student?.grade]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 상담 상태가 바뀌면 (학생이 골라져 있을 때) 잠시 뒤 학생에 붙여 저장. 저장된 것과 같으면 쓰지 않는다
+  const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, hidden, mathLaneCount, unlinked, forced });
+  useEffect(() => {
+    if (!studentId) return;
+    const saved = storeRef.current.consults?.[studentId];
+    const savedKey = saved
+      ? JSON.stringify({
+          track: saved.track,
+          m: saved.mathIdx,
+          s: saved.sciIdx,
+          shifts: saved.shifts,
+          slotOverrides: saved.slotOverrides,
+          hidden: saved.hidden,
+          mathLaneCount: saved.mathLaneCount,
+          unlinked: saved.unlinked,
+          forced: saved.forced,
+        })
+      : null;
+    if (savedKey === stateKey) return;
+    const t = window.setTimeout(() => persistNow(studentId, toConsultState()), 400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey, studentId]);
+
   const resetAll = () => {
     if (
       !confirm(
-        '초기화할까요?\n\n· 학생 상담 상태(블록 이동, 추가/제거, 레인, 세션 분리, 다시 듣기)를 지웁니다\n· 과정·수업 시간·입시 단계 데이터를 앱 기본값으로 되돌립니다 (로드맵 관리에서 고친 내용도 지워지며, 로그인 중이면 다른 기기에도 반영됩니다)\n\n저장한 JSON 파일은 그대로 남습니다.'
+        '초기화할까요?\n\n· 이 학생의 상담 상태(블록 이동, 추가/제거, 레인, 세션 분리, 다시 듣기)를 지웁니다\n· 과정·수업 시간·입시 단계 데이터를 앱 기본값으로 되돌립니다 (로드맵 관리에서 고친 내용도 지워지며, 로그인 중이면 다른 기기에도 반영됩니다)\n\n다른 학생의 상담 상태와 저장한 JSON 파일은 그대로 남습니다.'
       )
     )
       return;
     const def = defaultStore();
-    setStore(def);
-    setInfo(DEFAULT_CONSULT);
-    setTrack('영재학교');
-    setShifts({});
-    setSlotOverrides({});
-    setHidden(defaultHiddenIds(def.courses));
-    setMathLaneCount(1);
-    setUnlinked([]);
-    setForced([]);
+    const consults = { ...(storeRef.current.consults ?? {}) };
+    if (studentId) delete consults[studentId];
+    setStore({ ...def, consults });
+    applyConsultState(undefined, student, def.courses);
   };
 
   const atIdx = useMemo(() => nowIndex(info.grade, info.month), [info.grade, info.month]);
@@ -135,10 +234,11 @@ export default function RoadmapPage({ store, setStore }: Props) {
     try {
       const parsed = JSON.parse(await file.text()) as Partial<SavedFile>;
       if (!Array.isArray(parsed.courses)) throw new Error('courses 배열이 없습니다');
-      setStore({ courses: parsed.courses, plans: mergePlans(parsed.plans) });
+      setStore({ ...storeRef.current, courses: parsed.courses, plans: mergePlans(parsed.plans) });
       const c = parsed.consult;
       if (c) {
-        setInfo({ ...c.info, month: THIS_MONTH }); // 상담 월은 항상 오늘 기준
+        // 학생이 골라져 있으면 이름·학년은 학생 탭 값을 유지한다
+        setInfo({ ...c.info, month: THIS_MONTH, ...(student ? { studentName: student.name, grade: toRoadmapGrade(student.grade) ?? c.info.grade } : {}) });
         setTrack(c.track);
         setShifts(c.shifts ?? {});
         setSlotOverrides(c.slotOverrides ?? {});
@@ -152,6 +252,12 @@ export default function RoadmapPage({ store, setStore }: Props) {
       alert('파일을 읽지 못했습니다: ' + (e as Error).message);
     }
   };
+
+  const studentOptions = [
+    { value: '', label: '직접 입력 (학생 미선택)' },
+    ...students.map((s) => ({ value: s.id, label: s.name, note: [s.school, s.grade].filter(Boolean).join(' ') })),
+  ];
+  const savedAt = studentId ? store.consults?.[studentId]?.updatedAt : undefined;
 
   return (
     <div className="rm rm-page">
@@ -176,7 +282,12 @@ export default function RoadmapPage({ store, setStore }: Props) {
             {track} 로드맵
           </h2>
           <div className="chip-bar">
-            <ConsultForm value={info} onChange={setInfo} />
+            {/* 학생 탭의 학생 고르기 — 고르면 이름·학년이 채워지고 상담 상태가 학생에 붙어 저장된다 */}
+            <div className="chip student-pick" title="학생 탭에 등록된 학생">
+              <span className="k">학생</span>
+              <Select value={studentId} onChange={pickStudent} options={studentOptions} label="학생 선택" searchable placeholder="학생 선택" />
+            </div>
+            <ConsultForm value={info} onChange={setInfo} nameLocked={!!student} />
             <div className="seg" role="radiogroup" aria-label="목표 학교">
               <span className="k">목표</span>
               {TRACKS.map((t) => (
@@ -193,6 +304,11 @@ export default function RoadmapPage({ store, setStore }: Props) {
                   ◆ {m.name} · {ymLabel(Math.floor(m.pos))} {m.half ? '중순' : '초'} · <b>{m.monthsLeft < 1 ? '이번 달' : `${m.monthsLeft}개월`}</b>
                 </span>
               ))}
+              {student && (
+                <span className="chip ghost" title="이 학생의 상담 상태는 자동 저장됩니다(로그인 시 기기 간 동기화)">
+                  {savedAt ? `자동 저장됨 · ${new Date(savedAt).toLocaleString('ko-KR')}` : '상담 상태는 자동 저장됩니다'}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -201,7 +317,7 @@ export default function RoadmapPage({ store, setStore }: Props) {
             💾 저장
           </button>
           <button onClick={() => fileRef.current?.click()}>📂 불러오기</button>
-          <button onClick={resetAll} title="학생 상담 상태와 과정 데이터를 기본값으로">
+          <button onClick={resetAll} title="이 학생의 상담 상태와 과정 데이터를 기본값으로">
             ↺ 초기화
           </button>
           <ExportBar targetRef={exportRef} />
@@ -303,7 +419,10 @@ export default function RoadmapPage({ store, setStore }: Props) {
       </div>
 
       <footer className="app-footer no-print">
-        <small>목표 학교 1곳 기준 · 남은 과목만 표시 · 블록 클릭 = 선택(시작·종료월 표시), 선택된 블록 다시 클릭 = 편집 팝업 · 과정·단계·시험은 [로드맵 관리] 탭에서도 수정</small>
+        <small>
+          목표 학교 1곳 기준 · 남은 과목만 표시 · 블록 클릭 = 선택(시작·종료월 표시), 선택된 블록 다시 클릭 = 편집 팝업 · 과정·단계·시험은 [로드맵 관리] 탭에서도 수정
+          · 학생을 고르면 상담 상태가 그 학생에 자동 저장됩니다
+        </small>
       </footer>
     </div>
   );
