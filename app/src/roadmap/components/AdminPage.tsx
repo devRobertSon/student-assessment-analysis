@@ -102,7 +102,9 @@ export default function AdminPage({ store, onChange }: Props) {
   const importJson = async (file: File) => {
     try {
       const text = await file.text();
-      onChange(parseStoreJson(text));
+      const parsed = parseStoreJson(text);
+      // 과정·여정은 파일 것으로 바꾸고, 학생별 상담 상태는 기존 것에 파일 것을 합친다(같은 학생은 파일 것이 우선)
+      onChange({ ...parsed, consults: { ...(store.consults ?? {}), ...(parsed.consults ?? {}) } });
       alert('불러왔습니다.');
     } catch (e) {
       alert('JSON을 읽지 못했습니다: ' + (e as Error).message);

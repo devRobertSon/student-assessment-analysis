@@ -130,23 +130,37 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     setForced(c?.forced ?? []);
   };
 
+  /**
+   * 저장된 상담 상태 찾기. 학생 id 키가 없으면 "name:이름" 키를 찾는다 —
+   * 예전 상담 JSON을 학생 id 없이 옮겨 넣을 때 이름으로 저장해 두면, 학생을 고르는 순간 그 학생에 붙는다.
+   */
+  const nameKey = (s: Student | undefined) => (s ? `name:${s.name.trim()}` : undefined);
+  const savedFor = (key: string, s: Student | undefined): ConsultState | undefined => {
+    const consults = storeRef.current.consults ?? {};
+    const nk = nameKey(s);
+    return consults[key] ?? (nk ? consults[nk] : undefined);
+  };
   // 학생을 고르면: 이전 학생의 상태를 바로 저장하고, 새 학생의 저장된 상태(없으면 학생 정보로 기본값)를 편다
   const persistNow = (id: string, state: ConsultState) => {
     const cur = storeRef.current;
-    setStore({ ...cur, consults: { ...(cur.consults ?? {}), [id]: state } });
+    const consults = { ...(cur.consults ?? {}), [id]: state };
+    // 학생 id로 저장되면 이름 키는 더 필요 없다
+    const nk = id !== '_' ? nameKey(students.find((x) => x.id === id)) : undefined;
+    if (nk && nk in consults) delete consults[nk];
+    setStore({ ...cur, consults });
   };
   const pickStudent = (id: string) => {
     if (studentId !== id) persistNow(studentKey, toConsultState());
     setStudentId(id);
     const s = students.find((x) => x.id === id);
-    applyConsultState(storeRef.current.consults?.[id || '_'], s, storeRef.current.courses);
+    applyConsultState(savedFor(id || '_', s), s, storeRef.current.courses);
   };
   // 처음 열 때(또는 다른 화면에서 고른 학생이 있을 때) 저장된 상태를 편다
   const openedFor = useRef<string | null>(null);
   useEffect(() => {
     if (openedFor.current === studentKey) return;
     openedFor.current = studentKey;
-    applyConsultState(store.consults?.[studentKey], student, store.courses);
+    applyConsultState(savedFor(studentKey, student), student, store.courses);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentKey]);
   // 학생 탭에서 이름·학년을 고치면 따라간다
@@ -158,7 +172,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   // 상담 상태가 바뀌면 (학생이 골라져 있을 때) 잠시 뒤 학생에 붙여 저장. 저장된 것과 같으면 쓰지 않는다
   const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, hidden, mathLaneCount, unlinked, forced });
   useEffect(() => {
-    const saved = storeRef.current.consults?.[studentKey];
+    const saved = savedFor(studentKey, student);
     const savedKey = saved
       ? JSON.stringify({
           track: saved.track,
@@ -188,6 +202,8 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     const def = defaultStore();
     const consults = { ...(storeRef.current.consults ?? {}) };
     delete consults[studentKey];
+    const nk = nameKey(student);
+    if (nk) delete consults[nk];
     setStore({ ...def, consults });
     applyConsultState(undefined, student, def.courses);
   };
@@ -243,7 +259,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     { value: '', label: '학생 미선택' },
     ...students.map((s) => ({ value: s.id, label: s.name, note: [s.school, s.grade].filter(Boolean).join(' ') })),
   ];
-  const savedAt = store.consults?.[studentKey]?.updatedAt;
+  const savedAt = savedFor(studentKey, student)?.updatedAt;
 
   return (
     <div className="rm rm-page">
