@@ -13,6 +13,7 @@ import {
 import {
   COLORS,
   Course,
+  CourseRange,
   TimeSlot,
   Track,
   courseColor,
@@ -54,9 +55,9 @@ interface Props {
   onSessionSlot: (courseId: string, sessionIdx: number, slot: TimeSlot) => void;
   /** 선택된 블록을 다시 클릭하면 뜨는 편집 팝업의 저장 → 요일·시간은 이 학생에게만, 선생님은 과정 데이터에 */
   onCourseChange: (course: Course) => void;
-  /** 이 학생만의 시간을 쓰는 과정이면 모든 학생의 공통 시간, 아니면 undefined */
-  commonTimeOf: (courseId: string) => TimeSlot[] | undefined;
-  onUseCommonTime: (courseId: string) => void;
+  /** 이 학생만의 시간·기간을 쓰는 과정이면 모든 학생의 공통 값 */
+  commonOf: (courseId: string) => { time?: TimeSlot[]; range?: CourseRange };
+  onFollowCommon: (courseId: string, what: 'time' | 'range') => void;
   /** 팝업의 '제거' → 이 학생 로드맵·시간표에서 과정 숨김 */
   onHideCourse: (courseId: string) => void;
   /** 세션을 따로 움직이기로 한(분리된) 교과 수학 과정 id — 학생별. 기본은 함께 움직임 */
@@ -230,8 +231,8 @@ export default function MonthlyTimetable({
   shifts,
   onSessionSlot,
   onCourseChange,
-  commonTimeOf,
-  onUseCommonTime,
+  commonOf,
+  onFollowCommon,
   onHideCourse,
   unlinked,
   onUnlinkedChange,
@@ -482,9 +483,9 @@ export default function MonthlyTimetable({
               setPopupCourseId(null);
             }}
             onClose={() => setPopupCourseId(null)}
-            commonTime={commonTimeOf(popupCourse.id)}
-            onUseCommonTime={() => {
-              onUseCommonTime(popupCourse.id);
+            common={commonOf(popupCourse.id)}
+            onFollowCommon={(what) => {
+              onFollowCommon(popupCourse.id, what);
               setPopupCourseId(null);
             }}
             onRemove={() => {

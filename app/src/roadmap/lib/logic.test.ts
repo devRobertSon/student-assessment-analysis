@@ -1,6 +1,6 @@
 // src/lib/logic.test.ts
 import { describe, expect, it } from 'vitest';
-import { Course, gmIndex, posToEndYM, posToStartYM } from '../data/roadmap';
+import { Course, gmIndex, posToEndYM, posToStartYM, startPos } from '../data/roadmap';
 import { defaultStore } from './store';
 import {
   buildMonthlyTimetable,
@@ -11,9 +11,10 @@ import {
   nowIndex,
   projectGyo,
   remainingCourses,
+  sameRange,
   sessionKey,
   shiftedRange,
-  withStudentSchedules,
+  withStudentEdits,
 } from './logic';
 
 const { courses, plans } = defaultStore();
@@ -270,21 +271,36 @@ describe('학생별 수업 시간(withStudentSchedules)', () => {
 
   it('옮긴 학생의 시간표만 바뀌고, 공통 시간과 다른 학생은 그대로다', () => {
     const before = JSON.stringify(courses);
-    expect(math(withStudentSchedules(courses, { gyo_math_6: moved }))).toEqual(['화19:00', '목19:00']);
-    expect(math(withStudentSchedules(courses, {}))).toEqual(['월16:00', '수16:00']);
+    expect(math(withStudentEdits(courses, { schedules: { gyo_math_6: moved } }))).toEqual(['화19:00', '목19:00']);
+    expect(math(withStudentEdits(courses, {}))).toEqual(['월16:00', '수16:00']);
     expect(JSON.stringify(courses)).toBe(before);
   });
 
   it('공통 시간을 고치면 따로 옮기지 않은 학생만 따라간다', () => {
     const changed = courses.map((c) => (c.id === 'gyo_math_6' ? { ...c, schedule: [{ day: '금' as const, start: '10:00', end: '11:30' }] } : c));
-    expect(math(withStudentSchedules(changed, {}))).toEqual(['금10:00']);
-    expect(math(withStudentSchedules(changed, { gyo_math_6: moved }))).toEqual(['화19:00', '목19:00']);
+    expect(math(withStudentEdits(changed, {}))).toEqual(['금10:00']);
+    expect(math(withStudentEdits(changed, { schedules: { gyo_math_6: moved } }))).toEqual(['화19:00', '목19:00']);
   });
 
   it('예전 상담 파일의 이동값은 그 세션에만 얹고, 새로 옮긴 시간이 있으면 그것을 쓴다', () => {
     const old = { [sessionKey('gyo_math_6', 0)]: { day: '일' as const, start: '09:00', end: '10:30' } };
-    expect(math(withStudentSchedules(courses, {}, old))).toEqual(['일09:00', '수16:00']);
-    expect(math(withStudentSchedules(courses, { gyo_math_6: moved }, old))).toEqual(['화19:00', '목19:00']);
+    expect(math(withStudentEdits(courses, { slotOverrides: old }))).toEqual(['일09:00', '수16:00']);
+    expect(math(withStudentEdits(courses, { schedules: { gyo_math_6: moved }, slotOverrides: old }))).toEqual(['화19:00', '목19:00']);
+  });
+
+  it('기간을 바꾼 학생만 길이가 달라지고, 시간과 공통 과정은 그대로다', () => {
+    const before = JSON.stringify(courses);
+    const ranges = { gyo_math_6: { start: byId('gyo_math_6').start, end: posToEndYM(startPos(byId('gyo_math_6').start) + 2) } };
+    const len = (list: Course[]) => {
+      const e = gyoLaneLayout(list, '수학', PROGRESS.mathCurrent, atIdx, {}, '교과').find((x) => x.course.id === 'gyo_math_6')!;
+      return e.endIdx + 0.5 - e.startIdx;
+    };
+    const mine = withStudentEdits(courses, { ranges });
+    expect(len(mine)).toBe(2);
+    expect(len(withStudentEdits(courses, {}))).toBe(5);
+    expect(math(mine)).toEqual(['월16:00', '수16:00']);
+    expect(sameRange(mine.find((c) => c.id === 'gyo_math_6')!, byId('gyo_math_6'))).toBe(false);
+    expect(JSON.stringify(courses)).toBe(before);
   });
 });
 

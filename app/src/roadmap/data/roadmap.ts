@@ -107,6 +107,15 @@ export function posToEndYM(pos: number): YM {
   return { grade: gradeOfIndex(i), month: monthOfIndex(i), half: frac >= 0.5 };
 }
 
+/** 'YM' 표기: '중2 3월', '중3 10월 중순' */
+export const fmtYM = (ym: YM) => `${ym.grade} ${ym.month}월${ym.half ? ' 중순' : ''}`;
+
+/** 과정의 기간(시작~종료) */
+export interface CourseRange {
+  start: YM;
+  end: YM;
+}
+
 export interface TimeSlot {
   day: Weekday;
   start: string;

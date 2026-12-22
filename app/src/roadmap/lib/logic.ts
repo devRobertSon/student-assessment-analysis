@@ -2,6 +2,7 @@
 // 위치/구간은 0.5월 단위: startIdx = 시작 위치, endIdx = 마지막 반달(포함) → 종료 위치 = endIdx + 0.5
 import {
   Course,
+  CourseRange,
   Grade,
   MATH_GYO_SEQUENCE,
   MATH_LANES,
@@ -211,22 +212,35 @@ export function gyoLaneLayout(
   });
 }
 
+/** 학생 한 명이 따로 쓰는 시간과 기간(과정 id → 값). 없는 과정은 공통을 따른다 */
+export interface StudentEdits {
+  /** 시간표나 팝업에서 고친 수업 시간(수업 전체) */
+  schedules?: Record<string, TimeSlot[]>;
+  /** 로드맵 블록의 양 끝을 끌어 고친 기간 */
+  ranges?: Record<string, CourseRange>;
+  /** 예전 상담 파일의 세션별 이동값. schedules 가 있는 과정에는 쓰지 않는다 */
+  slotOverrides?: Record<string, TimeSlot>;
+}
+
 /**
- * 이 학생의 수업 시간을 얹은 과정 목록. 화면은 이것만 보고, 과정 데이터(모든 학생의 공통 시간)는 그대로 둔다.
- *  - schedules: 시간표나 팝업에서 이 학생 시간으로 고친 과정(과정 id → 수업 전체)
- *  - slotOverrides: 예전 상담 파일의 세션별 이동값. schedules 가 있는 과정에는 쓰지 않는다
+ * 이 학생의 시간과 기간을 얹은 과정 목록. 로드맵 화면은 이것만 보고,
+ * 과정 데이터(모든 학생의 공통)는 그대로 둔다.
  */
-export function withStudentSchedules(
-  courses: Course[],
-  schedules: Record<string, TimeSlot[]>,
-  slotOverrides: Record<string, TimeSlot> = {}
-): Course[] {
+export function withStudentEdits(courses: Course[], { schedules = {}, ranges = {}, slotOverrides = {} }: StudentEdits): Course[] {
   return courses.map((c) => {
-    const own = schedules[c.id];
-    if (own) return { ...c, schedule: own };
-    if (!c.schedule.some((_, i) => sessionKey(c.id, i) in slotOverrides)) return c;
-    return { ...c, schedule: c.schedule.map((s, i) => slotOverrides[sessionKey(c.id, i)] ?? s) };
+    let schedule = schedules[c.id];
+    if (!schedule && c.schedule.some((_, i) => sessionKey(c.id, i) in slotOverrides)) {
+      schedule = c.schedule.map((s, i) => slotOverrides[sessionKey(c.id, i)] ?? s);
+    }
+    const range = ranges[c.id];
+    return schedule || range ? { ...c, ...range, schedule: schedule ?? c.schedule } : c;
   });
+}
+
+/** 기간이 같은가. 교과(공통)는 오늘부터 차례로 놓이므로 길이만 본다 */
+export function sameRange(a: Course, b: Course): boolean {
+  if (a.track === '공통') return endPos(a.end) - startPos(a.start) === endPos(b.end) - startPos(b.start);
+  return startPos(a.start) === startPos(b.start) && endPos(a.end) === endPos(b.end);
 }
 
 /**

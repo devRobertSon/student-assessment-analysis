@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   COLORS,
   Course,
+  CourseRange,
   GRADES,
   MATH_LANES,
   MATH_LANE_LABELS,
@@ -12,6 +13,7 @@ import {
   TrackPlan,
   courseColor,
   endPos,
+  fmtYM,
   forTrack,
   gmIndex,
   gradeOfIndex,
@@ -25,8 +27,6 @@ import {
   ymLabel,
 } from '../data/roadmap';
 
-/** 선택 블록의 시작/종료월 표기: '중2 3월', '중3 10월 중순' */
-const fmtYM = (ym: { grade: string; month: number; half?: boolean }) => `${ym.grade} ${ym.month}월${ym.half ? ' 중순' : ''}`;
 import { courseStatus, gyoLaneLayout, gyoSeqIndex, remainingCourses, shiftedRange } from '../lib/logic';
 import { ConsultInfo } from './ConsultForm';
 import CourseEditPopup from './CourseEditPopup';
@@ -123,13 +123,13 @@ interface Props {
   atIdx: number;
   shifts: Record<string, number>;
   onShiftChange: (courseId: string, shift: number) => void;
-  /** 가장자리 드래그로 바뀐 과정의 시작/종료 위치(0.5월 단위) → 관리 탭 데이터에 반영 */
+  /** 가장자리 드래그로 바뀐 과정의 시작/종료 위치(0.5월 단위) → 이 학생에게만 반영 */
   onCourseRange: (courseId: string, range: { startPos: number; endPos: number }) => void;
   /** 팝업에서 저장한 과정 → 요일·시간은 이 학생에게만, 담당쌤은 과정 데이터에 반영 */
   onCourseChange: (course: Course) => void;
-  /** 이 학생만의 시간을 쓰는 과정이면 모든 학생의 공통 시간, 아니면 undefined */
-  commonTimeOf: (courseId: string) => TimeSlot[] | undefined;
-  onUseCommonTime: (courseId: string) => void;
+  /** 이 학생만의 시간·기간을 쓰는 과정이면 모든 학생의 공통 값 */
+  commonOf: (courseId: string) => { time?: TimeSlot[]; range?: CourseRange };
+  onFollowCommon: (courseId: string, what: 'time' | 'range') => void;
   /** 이 학생 로드맵에서 블록 제거 */
   onHide: (courseId: string) => void;
   /** 로드맵에 넣지 않은(접어 둔) 과정 — 아래 '추가 과목'에서 클릭하거나 끌어다 넣으면 추가 */
@@ -209,8 +209,8 @@ export default function RemainingRoadmap({
   onShiftChange,
   onCourseRange,
   onCourseChange,
-  commonTimeOf,
-  onUseCommonTime,
+  commonOf,
+  onFollowCommon,
   onHide,
   hiddenCourses,
   onShow,
@@ -502,7 +502,7 @@ export default function RemainingRoadmap({
     };
   }, [move, atIdx, onShiftChange]);
 
-  // 드래그 2) 좌/우 가장자리: 기간 늘리기/줄이기(0.5월 단위) → 관리 탭의 시기·기간 수정
+  // 드래그 2) 좌/우 가장자리: 기간 늘리기/줄이기(0.5월 단위) → 이 학생의 기간만 수정
   useEffect(() => {
     if (!resize) return;
     const onMove = (e: PointerEvent) => {
@@ -518,7 +518,7 @@ export default function RemainingRoadmap({
         const newStart = clamp(d.origStartPos + delta, minStart, d.origEndPos - 0.5);
         onCourseRange(d.id, { startPos: newStart, endPos: d.origEndPos });
       } else {
-        // 교과 블록: 위치는 학생별(shift), 길이는 과정 데이터(종료) → 왼쪽을 당기면 시작이 움직이고 길이가 줄어듦
+        // 교과 블록: 위치는 shift, 길이는 기간(종료) → 왼쪽을 당기면 시작이 움직이고 길이가 줄어듦
         const dd = clamp(delta, atIdx - d.visStart, d.origEndPos - d.origStartPos - 0.5);
         onShiftChange(d.id, d.shift + dd);
         onCourseRange(d.id, { startPos: d.origStartPos, endPos: d.origEndPos - dd });
@@ -1026,9 +1026,9 @@ export default function RemainingRoadmap({
             setPopupId(null);
             setSelected(null);
           }}
-          commonTime={commonTimeOf(popupCourse.id)}
-          onUseCommonTime={() => {
-            onUseCommonTime(popupCourse.id);
+          common={commonOf(popupCourse.id)}
+          onFollowCommon={(what) => {
+            onFollowCommon(popupCourse.id, what);
             setPopupId(null);
           }}
           onRemove={() => {

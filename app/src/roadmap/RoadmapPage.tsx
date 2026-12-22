@@ -14,6 +14,7 @@ import type { Student } from '../lib/assessment';
 import { sortStudents } from '../lib/studentOrder';
 import {
   Course,
+  CourseRange,
   GRADES,
   Grade,
   MATH_GYO_SEQUENCE,
@@ -27,8 +28,8 @@ import {
   posToStartYM,
   ymLabel,
 } from './data/roadmap';
-import { journeySummary, nowIndex, remainingCourses, sessionKey, withStudentSchedules } from './lib/logic';
-import { ConsultState, StoreData, defaultStore, mergePlans } from './lib/store';
+import { journeySummary, nowIndex, remainingCourses, sameRange, sessionKey, withStudentEdits } from './lib/logic';
+import { ConsultState, StoreData, mergePlans } from './lib/store';
 
 /** 상담 월 = 오늘의 실제 월(미래로 바꾸지 않음) */
 const THIS_MONTH = new Date().getMonth() + 1;
@@ -55,6 +56,7 @@ interface SavedFile {
     shifts: Record<string, number>;
     slotOverrides: Record<string, TimeSlot>;
     schedules?: Record<string, TimeSlot[]>;
+    ranges?: Record<string, CourseRange>;
     hidden: string[];
     mathLaneCount?: number;
     unlinked?: string[];
@@ -104,6 +106,8 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   const [slotOverrides, setSlotOverrides] = useState<Record<string, TimeSlot>>({});
   /** 이 학생만의 수업 시간(과정 id → 수업 전체) */
   const [schedules, setSchedules] = useState<Record<string, TimeSlot[]>>({});
+  /** 이 학생만의 기간(과정 id → 시작·종료) */
+  const [ranges, setRanges] = useState<Record<string, CourseRange>>({});
   const [hidden, setHidden] = useState<string[]>(() => defaultHiddenIds(store.courses));
   const [mathLaneCount, setMathLaneCount] = useState(1);
   const [unlinked, setUnlinked] = useState<string[]>([]);
@@ -124,6 +128,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     shifts,
     slotOverrides,
     schedules,
+    ranges,
     hidden,
     mathLaneCount,
     unlinked,
@@ -143,6 +148,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     setShifts(c?.shifts ?? {});
     setSlotOverrides(c?.slotOverrides ?? {});
     setSchedules(c?.schedules ?? {});
+    setRanges(c?.ranges ?? {});
     setHidden(c?.hidden ?? defaultHiddenIds(courses));
     setMathLaneCount(c?.mathLaneCount ?? 1);
     setUnlinked(c?.unlinked ?? []);
@@ -189,7 +195,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   }, [student?.name, student?.grade]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 상담 상태가 바뀌면 (학생이 골라져 있을 때) 잠시 뒤 학생에 붙여 저장. 저장된 것과 같으면 쓰지 않는다
-  const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, schedules, hidden, mathLaneCount, unlinked, forced, g: ownGrade });
+  const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, schedules, ranges, hidden, mathLaneCount, unlinked, forced, g: ownGrade });
   /** 아직 저장하지 않은 변경. 화면을 떠날 때 저장한다 */
   const pendingSave = useRef<(() => void) | null>(null);
   const firstRun = useRef(true);
@@ -208,6 +214,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
           shifts: saved.shifts,
           slotOverrides: saved.slotOverrides,
           schedules: saved.schedules ?? {},
+          ranges: saved.ranges ?? {},
           hidden: saved.hidden,
           mathLaneCount: saved.mathLaneCount,
           unlinked: saved.unlinked,
@@ -236,20 +243,20 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     };
   }, []);
 
-  const resetAll = () => {
+  /** 초기화: 이 학생의 상담 상태만. 공통 과정·시간·단계는 로드맵 관리의 [기본값 복원]에서 되돌린다 */
+  const resetStudent = () => {
     if (
       !confirm(
-        '초기화할까요?\n\n· 이 학생의 상담 상태(블록 이동, 수업 시간, 추가/제거, 레인, 세션 분리, 다시 듣기)를 지웁니다\n· 과정·수업 시간·입시 단계 데이터를 앱 기본값으로 되돌립니다 (로드맵 관리에서 고친 내용도 지워지며, 로그인 중이면 다른 기기에도 반영됩니다)\n\n다른 학생의 상담 상태와 저장한 JSON 파일은 그대로 남습니다.'
+        `${student ? `${student.name} 학생의 로드맵을` : '학생을 고르지 않고 쓴 로드맵을'} 초기화할까요?\n\n목표 학교, 완료 진도, 블록 이동·기간·수업 시간, 추가하거나 뺀 과목이 처음 상태로 돌아갑니다.\n\n다른 학생의 로드맵과 [로드맵 관리]에서 고친 공통 과정·시간은 그대로 남습니다.`
       )
     )
       return;
-    const def = defaultStore();
     const consults = { ...(storeRef.current.consults ?? {}) };
     delete consults[studentKey];
     const nk = nameKey(student);
     if (nk) delete consults[nk];
-    commitStore({ ...def, consults });
-    applyConsultState(undefined, student, def.courses);
+    commitStore({ ...storeRef.current, consults });
+    applyConsultState(undefined, student, storeRef.current.courses);
   };
 
   const atIdx = useMemo(() => nowIndex(info.grade, info.month), [info.grade, info.month]);
@@ -258,15 +265,16 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     [info.mathIdx, info.sciIdx, forced]
   );
 
-  const visibleCourses = useMemo(
-    () => withStudentSchedules(store.courses.filter((c) => !hidden.includes(c.id)), schedules, slotOverrides),
-    [store.courses, hidden, schedules, slotOverrides]
+  /** 이 학생의 시간·기간을 얹은 과정. store.courses(공통)는 로드맵 관리에서만 고친다 */
+  const studentCourses = useMemo(
+    () => withStudentEdits(store.courses, { schedules, ranges, slotOverrides }),
+    [store.courses, schedules, ranges, slotOverrides]
   );
+  const visibleCourses = useMemo(() => studentCourses.filter((c) => !hidden.includes(c.id)), [studentCourses, hidden]);
 
-  // ── 이 학생의 수업 시간 ─────────────────────────────────────
-  // 시간표에서 옮기거나 팝업에서 고친 시각은 이 학생에게만 적용한다(2026-12-22 원장님 말씀).
-  // 전에는 과정 데이터를 고쳐 그 과정을 듣는 모든 학생의 시각이 바뀌었다.
-  // 모든 학생의 공통 시간은 로드맵 관리에서만 고친다.
+  // ── 이 학생의 수업 시간·기간 ─────────────────────────────────
+  // 이 화면에서 고친 시각과 기간은 이 학생에게만 적용한다(2026-12-22 원장님 말씀).
+  // 전에는 과정 데이터를 고쳐 그 과정을 듣는 모든 학생의 것이 바뀌었다.
   const setSessionSlot = (courseId: string, sessionIdx: number, slot: TimeSlot) =>
     setSchedules((own) => {
       const cur = own[courseId] ?? visibleCourses.find((c) => c.id === courseId)?.schedule;
@@ -279,18 +287,26 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     if (JSON.stringify(before.schedule) !== JSON.stringify(course.schedule)) setSchedules((own) => ({ ...own, [course.id]: course.schedule }));
     if (before.teacher !== course.teacher) updateCourses((cs) => cs.map((c) => (c.id === course.id ? { ...c, teacher: course.teacher } : c)));
   };
-  /** 이 학생만의 시간을 지우고 공통 시간을 따르게 한다 */
-  const followCommonTime = (courseId: string) => {
+  /** 이 학생만의 시간이나 기간을 지우고 공통을 따르게 한다 */
+  const followCommon = (courseId: string, what: 'time' | 'range') => {
+    if (what === 'range') {
+      setRanges(({ [courseId]: _own, ...rest }) => rest);
+      return;
+    }
     setSchedules(({ [courseId]: _own, ...rest }) => rest);
     // 예전 상담 파일의 이동값이 남아 있으면 함께 지운다
     const keys = (store.courses.find((c) => c.id === courseId)?.schedule ?? []).map((_, i) => sessionKey(courseId, i));
     setSlotOverrides((s) => (keys.some((k) => k in s) ? Object.fromEntries(Object.entries(s).filter(([k]) => !keys.includes(k))) : s));
   };
-  /** 공통 시간과 다른 시간을 쓰는 과정이면 그 공통 시간 */
-  const commonTimeOf = (courseId: string): TimeSlot[] | undefined => {
-    const common = store.courses.find((c) => c.id === courseId)?.schedule;
-    const mine = visibleCourses.find((c) => c.id === courseId)?.schedule;
-    return common && mine && JSON.stringify(common) !== JSON.stringify(mine) ? common : undefined;
+  /** 공통과 다르게 쓰는 과정이면 그 공통 값. 같은 것은 비운다 */
+  const commonOf = (courseId: string): { time?: TimeSlot[]; range?: CourseRange } => {
+    const common = store.courses.find((c) => c.id === courseId);
+    const mine = studentCourses.find((c) => c.id === courseId);
+    if (!common || !mine) return {};
+    return {
+      time: JSON.stringify(common.schedule) !== JSON.stringify(mine.schedule) ? common.schedule : undefined,
+      range: sameRange(common, mine) ? undefined : { start: common.start, end: common.end },
+    };
   };
   const plan = store.plans[track];
   const journey = useMemo(
@@ -322,6 +338,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
         setShifts(c.shifts ?? {});
         setSlotOverrides(c.slotOverrides ?? {});
         setSchedules(c.schedules ?? {});
+        setRanges(c.ranges ?? {});
         setHidden(c.hidden ?? []);
         setMathLaneCount(c.mathLaneCount ?? 1);
         setUnlinked(c.unlinked ?? []);
@@ -394,7 +411,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
           <button onClick={() => fileRef.current?.click()} title="예전에 저장한 상담 JSON 파일을 엽니다">
             📂 불러오기
           </button>
-          <button onClick={resetAll} title="이 학생의 상담 상태와 과정 데이터를 기본값으로">
+          <button onClick={resetStudent} title="이 학생의 로드맵만 처음 상태로">
             ↺ 초기화
           </button>
           <ExportBar targetRef={exportRef} />
@@ -434,17 +451,15 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
               atIdx={atIdx}
               shifts={shifts}
               onShiftChange={(id, shift) => setShifts((s) => ({ ...s, [id]: shift }))}
-              onCourseRange={(id, r) =>
-                updateCourses((cs) => cs.map((c) => (c.id === id ? { ...c, start: posToStartYM(r.startPos), end: posToEndYM(r.endPos) } : c)))
-              }
+              onCourseRange={(id, r) => setRanges((own) => ({ ...own, [id]: { start: posToStartYM(r.startPos), end: posToEndYM(r.endPos) } }))}
               onCourseChange={saveCourseEdit}
-              commonTimeOf={commonTimeOf}
-              onUseCommonTime={followCommonTime}
+              commonOf={commonOf}
+              onFollowCommon={followCommon}
               onHide={(id) => {
                 setHidden((h) => (h.includes(id) ? h : [...h, id]));
                 setForcedFor(id, false);
               }}
-              hiddenCourses={store.courses.filter((c) => hidden.includes(c.id))}
+              hiddenCourses={studentCourses.filter((c) => hidden.includes(c.id))}
               onShow={(id) => setHidden((h) => h.filter((x) => x !== id))}
               forced={forced}
               onForcedChange={setForcedFor}
@@ -470,8 +485,8 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
             shifts={shifts}
             onSessionSlot={setSessionSlot}
             onCourseChange={saveCourseEdit}
-            commonTimeOf={commonTimeOf}
-            onUseCommonTime={followCommonTime}
+            commonOf={commonOf}
+            onFollowCommon={followCommon}
             onHideCourse={(id) => setHidden((h) => (h.includes(id) ? h : [...h, id]))}
             unlinked={unlinked}
             onUnlinkedChange={setUnlinkedFor}
@@ -481,8 +496,8 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
 
       <footer className="app-footer no-print">
         <small>
-          목표 학교 1곳 기준 · 남은 과목만 표시 · 블록 클릭 = 선택(시작·종료월 표시), 선택된 블록 다시 클릭 = 편집 팝업 · 과정·단계·시험은 [로드맵 관리] 탭에서도 수정
-          · 학생을 고르면 상담 상태가 그 학생에 자동 저장됩니다
+          목표 학교 1곳 기준 · 남은 과목만 표시 · 블록 클릭 = 선택(시작·종료월 표시), 선택된 블록 다시 클릭 = 편집 팝업 · 이 화면에서 고친 것은 그 학생에게만 적용되고 자동 저장됩니다
+          · 모든 학생의 공통 과정·시간·단계·시험은 [로드맵 관리]에서 수정
         </small>
       </footer>
     </div>

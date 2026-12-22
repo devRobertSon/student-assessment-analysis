@@ -1,5 +1,5 @@
 // src/lib/store.ts — 과정·여정(단계/시험) 데이터 영속화(localStorage) + JSON 백업
-import { Course, GYO_COURSES, Grade, TRACK_COURSES, TRACK_PLANS, TRACKS, Track, TrackPlan, TimeSlot } from '../data/roadmap';
+import { Course, CourseRange, GYO_COURSES, Grade, TRACK_COURSES, TRACK_PLANS, TRACKS, Track, TrackPlan, TimeSlot } from '../data/roadmap';
 
 /**
  * 학생 한 명의 상담 상태 — 학생 탭의 학생(id)에 붙여 저장한다.
@@ -15,6 +15,8 @@ export interface ConsultState {
   slotOverrides: Record<string, TimeSlot>;
   /** 이 학생만의 수업 시간(과정 id → 수업 전체). 없는 과정은 로드맵 관리의 공통 시간을 따른다 */
   schedules?: Record<string, TimeSlot[]>;
+  /** 이 학생만의 기간(과정 id → 시작·종료). 없는 과정은 로드맵 관리의 공통 기간을 따른다 */
+  ranges?: Record<string, CourseRange>;
   hidden: string[];
   mathLaneCount: number;
   unlinked: string[];
