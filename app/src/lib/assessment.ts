@@ -938,10 +938,22 @@ export function exportAssessmentJson(d: AssessmentData): void {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * 내보낸 파일을 읽는다. 가져오기는 지금 자료를 전부 덮어쓰므로 학생 목록이 없는 파일은 거절한다.
+ * 로드맵 관리 화면에도 [JSON 가져오기]가 있어 파일이 바뀌기 쉬운데, 전에는 로드맵 파일을 넣으면
+ * 학생과 채점 기록이 비워졌다(2026-12-22 고침).
+ */
 export function parseAssessmentJson(text: string): AssessmentData {
-  const p = JSON.parse(text) as Partial<AssessmentData>;
+  const p = JSON.parse(text) as Partial<AssessmentData> & { courses?: unknown };
+  if (!Array.isArray(p?.students)) {
+    throw new Error(
+      Array.isArray(p?.courses)
+        ? '로드맵 파일입니다. [로드맵 관리] 화면 안의 [JSON 가져오기]로 불러와 주세요. 지금 자료는 그대로입니다.'
+        : '학생 평가 파일이 아닙니다. 지금 자료는 그대로입니다.'
+    );
+  }
   return {
-    students: Array.isArray(p.students) ? p.students : [],
+    students: p.students,
     exams: Array.isArray(p.exams) ? p.exams : [],
     results: Array.isArray(p.results) ? p.results : [],
   };

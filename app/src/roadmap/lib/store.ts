@@ -1,5 +1,5 @@
 // src/lib/store.ts — 과정·여정(단계/시험) 데이터 영속화(localStorage) + JSON 백업
-import { Course, GYO_COURSES, TRACK_COURSES, TRACK_PLANS, TRACKS, Track, TrackPlan, TimeSlot } from '../data/roadmap';
+import { Course, GYO_COURSES, Grade, TRACK_COURSES, TRACK_PLANS, TRACKS, Track, TrackPlan, TimeSlot } from '../data/roadmap';
 
 /**
  * 학생 한 명의 상담 상태 — 학생 탭의 학생(id)에 붙여 저장한다.
@@ -16,6 +16,8 @@ export interface ConsultState {
   mathLaneCount: number;
   unlinked: string[];
   forced: string[];
+  /** 이 화면에서 고른 학년. 학생 정보에 로드맵 학년(초5~중3)이 있으면 그것을 따르므로 남기지 않는다 */
+  grade?: Grade;
   /** 마지막으로 고친 시각(ISO) */
   updatedAt: string;
 }
@@ -45,8 +47,8 @@ export function mergePlans(p?: Partial<Record<Track, TrackPlan>> | null): Record
   const out = {} as Record<Track, TrackPlan>;
   for (const t of TRACKS) {
     const v = p?.[t];
-    // 저장본에 '로드맵 표시 종료'가 없으면(이전 버전) 기본값을 채움
-    out[t] = v && Array.isArray(v.phases) && Array.isArray(v.milestones) ? { ...v, roadmapEnd: v.roadmapEnd ?? def[t].roadmapEnd } : def[t];
+    // 저장본에 '로드맵 표시 종료'가 없으면(이전 버전) 기본값을 채움. null 은 관리 화면에서 일부러 끈 것이라 그대로 둔다
+    out[t] = v && Array.isArray(v.phases) && Array.isArray(v.milestones) ? { ...v, roadmapEnd: v.roadmapEnd === undefined ? def[t].roadmapEnd : v.roadmapEnd } : def[t];
   }
   return out;
 }

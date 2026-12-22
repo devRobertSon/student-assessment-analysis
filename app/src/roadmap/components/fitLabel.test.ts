@@ -100,4 +100,9 @@ describe('mergePlans — 로드맵 표시 종료', () => {
     expect(mergePlans(saved).영재학교.roadmapEnd).toEqual({ grade: '중3', month: 11, half: false });
     expect(mergePlans(saved).과학고.roadmapEnd).toBeUndefined();
   });
+  it('관리 화면에서 끈 것(null)은 저장했다 다시 열어도 꺼진 채다', () => {
+    const off = mergePlans(undefined);
+    off.영재학교.roadmapEnd = null;
+    expect(mergePlans(JSON.parse(JSON.stringify(off))).영재학교.roadmapEnd).toBeNull();
+  });
 });

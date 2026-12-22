@@ -178,8 +178,7 @@ export default function AdminPage({ store, onChange }: Props) {
               <th>학교</th>
               <th>과목</th>
               <th>유형</th>
-              <th>시작</th>
-              <th>종료</th>
+              <th>시작(위) · 종료(아래)</th>
               <th>수업 (요일·시간 · 주 N회)</th>
               <th>담당쌤</th>
               <th></th>
@@ -233,53 +232,55 @@ export default function AdminPage({ store, onChange }: Props) {
                       ))}
                     </select>
                   </td>
-                  <td className="ym">
-                    <select value={c.start.grade} onChange={(e) => updateCourse(c.id, { start: { ...c.start, grade: e.target.value as Grade } })}>
-                      {GRADES.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
-                    <select value={c.start.month} onChange={(e) => updateCourse(c.id, { start: { ...c.start, month: Number(e.target.value) } })}>
-                      {MONTHS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}월
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={c.start.half ? '1' : '0'}
-                      title="월초 / 월중순부터 (0.5월 단위)"
-                      onChange={(e) => updateCourse(c.id, { start: { ...c.start, half: e.target.value === '1' } })}
-                    >
-                      <option value="0">초</option>
-                      <option value="1">중순</option>
-                    </select>
-                  </td>
-                  <td className="ym">
-                    <select value={c.end.grade} onChange={(e) => updateCourse(c.id, { end: { ...c.end, grade: e.target.value as Grade } })}>
-                      {GRADES.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
-                    <select value={c.end.month} onChange={(e) => updateCourse(c.id, { end: { ...c.end, month: Number(e.target.value) } })}>
-                      {MONTHS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}월
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={c.end.half ? '1' : '0'}
-                      title="월말 / 월중순까지 (0.5월 단위)"
-                      onChange={(e) => updateCourse(c.id, { end: { ...c.end, half: e.target.value === '1' } })}
-                    >
-                      <option value="0">말</option>
-                      <option value="1">중순</option>
-                    </select>
+                  <td>
+                    <div className="ym">
+                      <select value={c.start.grade} onChange={(e) => updateCourse(c.id, { start: { ...c.start, grade: e.target.value as Grade } })}>
+                        {GRADES.map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
+                      <select value={c.start.month} onChange={(e) => updateCourse(c.id, { start: { ...c.start, month: Number(e.target.value) } })}>
+                        {MONTHS.map((m) => (
+                          <option key={m} value={m}>
+                            {m}월
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={c.start.half ? '1' : '0'}
+                        title="월초 / 월중순부터 (0.5월 단위)"
+                        onChange={(e) => updateCourse(c.id, { start: { ...c.start, half: e.target.value === '1' } })}
+                      >
+                        <option value="0">초</option>
+                        <option value="1">중순</option>
+                      </select>
+                    </div>
+                    <div className="ym">
+                      <select value={c.end.grade} onChange={(e) => updateCourse(c.id, { end: { ...c.end, grade: e.target.value as Grade } })}>
+                        {GRADES.map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
+                      <select value={c.end.month} onChange={(e) => updateCourse(c.id, { end: { ...c.end, month: Number(e.target.value) } })}>
+                        {MONTHS.map((m) => (
+                          <option key={m} value={m}>
+                            {m}월
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={c.end.half ? '1' : '0'}
+                        title="월말 / 월중순까지 (0.5월 단위)"
+                        onChange={(e) => updateCourse(c.id, { end: { ...c.end, half: e.target.value === '1' } })}
+                      >
+                        <option value="0">말</option>
+                        <option value="1">중순</option>
+                      </select>
+                    </div>
                   </td>
                   <td>
                     <div className="sessions">
@@ -314,6 +315,7 @@ export default function AdminPage({ store, onChange }: Props) {
                     <input
                       value={c.teacher ?? ''}
                       placeholder="이름"
+                      style={{ width: 84 }}
                       onChange={(e) => updateCourse(c.id, { teacher: e.target.value })}
                     />
                   </td>
@@ -353,7 +355,7 @@ export default function AdminPage({ store, onChange }: Props) {
                       type="checkbox"
                       checked={!!p.roadmapEnd}
                       onChange={(e) =>
-                        setPlan(t, (pp) => ({ ...pp, roadmapEnd: e.target.checked ? { grade: '중3', month: 11 } : undefined }))
+                        setPlan(t, (pp) => ({ ...pp, roadmapEnd: e.target.checked ? { grade: '중3', month: 11 } : null }))
                       }
                     />
                     중3 2월 전에 끝내기

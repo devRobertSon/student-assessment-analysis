@@ -399,8 +399,8 @@ export interface Milestone {
 export interface TrackPlan {
   phases: Phase[];
   milestones: Milestone[];
-  /** 로드맵 가로축을 이 달까지만 표시(없으면 중3 2월까지) */
-  roadmapEnd?: YM;
+  /** 로드맵 가로축을 이 달까지만 표시. null = 관리 화면에서 끔(중3 2월까지), 없음 = 이전 버전 저장본(기본값을 채움) */
+  roadmapEnd?: YM | null;
 }
 const ym = (grade: Grade, month: number, half = false): YM => ({ grade, month, half });
 export const TRACK_PLANS: Record<Track, TrackPlan> = {

@@ -25,6 +25,8 @@ export default function CourseEditPopup({ course, onSave, onClose, onRemove, lin
       const last = ss[ss.length - 1] ?? { day: '월' as Weekday, start: '17:00', end: '19:00' };
       return [...ss, { ...last }];
     });
+  /** 끝이 시작보다 늦지 않은 수업. 저장하면 시간표 블록이 거꾸로 그려지므로 막는다 */
+  const badTime = sessions.some((s) => !s.start || !s.end || s.start >= s.end);
   const remove = (i: number) => setSessions((ss) => (ss.length <= 1 ? ss : ss.filter((_, j) => j !== i)));
 
   return (
@@ -76,8 +78,10 @@ export default function CourseEditPopup({ course, onSave, onClose, onRemove, lin
           </label>
         )}
 
+        {badTime && <p className="modal-warn">끝나는 시각이 시작 시각보다 늦어야 저장할 수 있습니다.</p>}
+
         <div className="modal-actions">
-          <button className="primary" onClick={() => onSave({ ...course, teacher: teacher || undefined, schedule: sessions })}>
+          <button className="primary" disabled={badTime} onClick={() => onSave({ ...course, teacher: teacher || undefined, schedule: sessions })}>
             저장 (관리 탭 반영)
           </button>
           <button onClick={onClose}>취소</button>

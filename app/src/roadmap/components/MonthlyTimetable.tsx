@@ -3,11 +3,10 @@ import CourseEditPopup from './CourseEditPopup';
 import {
   DndContext,
   DragEndEvent,
+  DragMoveEvent,
   DragStartEvent,
   PointerSensor,
-  closestCenter,
   useDraggable,
-  useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
@@ -16,12 +15,26 @@ import {
   Course,
   TimeSlot,
   Track,
-  Weekday,
   courseColor,
   gradeOfIndex,
   monthOfIndex,
 } from '../data/roadmap';
 import { GyoProgress, TimetableBlock, buildMonthlyTimetable } from '../lib/logic';
+import {
+  DAYS,
+  DAY_W,
+  END_HOUR,
+  SLOT_COUNT,
+  SLOT_H,
+  SLOT_MIN,
+  START_HOUR,
+  dropSlot,
+  followSlot,
+  minToSlot,
+  slotToMin,
+  toHHMM,
+  toMin,
+} from '../lib/timetable';
 
 /** 블록 색: 교과 수학은 레인(교과/기본심화/심화)별 색, 교과 과학은 교과 과학 색, 그 외는 과목 색 */
 const colorOf = (b: TimetableBlock) =>
@@ -66,24 +79,8 @@ interface ResizeState {
   end: number;
 }
 
-const DAYS: Weekday[] = ['월', '화', '수', '목', '금', '토', '일'];
-const START_HOUR = 9;
-const END_HOUR = 22;
-const SLOT_MIN = 30;
-const SLOT_COUNT = ((END_HOUR - START_HOUR) * 60) / SLOT_MIN;
 const TIME_COL_W = 50;
-const DAY_W = 96;
-const SLOT_H = 22;
 const HEAD_H = 28;
-
-const toMin = (s: string) => {
-  const [h, m] = s.split(':').map(Number);
-  return h * 60 + m;
-};
-const toHHMM = (min: number) =>
-  `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-const slotToMin = (slot: number) => START_HOUR * 60 + slot * SLOT_MIN;
-const minToSlot = (min: number) => Math.round((min - START_HOUR * 60) / SLOT_MIN);
 
 function Block({
   block,
@@ -187,11 +184,10 @@ function Block({
   );
 }
 
+/** 격자 한 칸(그림만). 놓을 자리는 칸이 아니라 끌어간 거리로 정한다 — lib/timetable.ts dropSlot */
 function Cell({ dayIdx, slot }: { dayIdx: number; slot: number }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `cell-${dayIdx}-${slot}` });
   return (
     <div
-      ref={setNodeRef}
       style={{
         position: 'absolute',
         left: dayIdx * DAY_W, // 요일 영역(.tt-days) 기준
@@ -201,9 +197,29 @@ function Cell({ dayIdx, slot }: { dayIdx: number; slot: number }) {
         boxSizing: 'border-box',
         borderRight: '1px solid #E6EDF6',
         borderBottom: slot % 2 === 1 ? '1px solid #D9E3F0' : '1px dashed #EEF3F9',
-        background: isOver ? 'rgba(47,159,227,0.15)' : 'transparent',
       }}
     />
+  );
+}
+
+/** 끄는 동안 놓으면 들어갈 자리를 점선 상자와 시각으로 미리 보여준다 */
+function DropGhost({ slot }: { slot: TimeSlot }) {
+  const s = toMin(slot.start);
+  const e = toMin(slot.end);
+  return (
+    <div
+      className="tt-drop"
+      style={{
+        left: DAYS.indexOf(slot.day) * DAY_W + 1,
+        top: HEAD_H + minToSlot(s) * SLOT_H + 1,
+        width: DAY_W - 3,
+        height: ((e - s) / SLOT_MIN) * SLOT_H - 3,
+      }}
+    >
+      <span>
+        {slot.day} {slot.start}~{slot.end}
+      </span>
+    </div>
   );
 }
 
@@ -224,6 +240,8 @@ export default function MonthlyTimetable({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   // 드래그 중인 블록(짝 세션에도 선택 표시를 주기 위해)
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  // 지금 놓으면 들어갈 자리(끌던 블록 + 함께 움직이는 짝)
+  const [ghosts, setGhosts] = useState<TimeSlot[]>([]);
   const isLinked = (b: TimetableBlock) => isLinkable(b) && !unlinked.includes(b.courseId!);
   // 선택된 블록을 한 번 더 클릭 → 과정 편집 팝업(로드맵과 동일)
   const [popupCourseId, setPopupCourseId] = useState<string | null>(null);
@@ -300,43 +318,37 @@ export default function MonthlyTimetable({
     return s;
   }, [tt]);
 
-  /** 블록을 (dayIdx, startMin)으로 옮긴 결과 슬롯. 시간표 범위 안으로 맞춘다 */
-  const movedSlot = (b: TimetableBlock, dayIdx: number, startMin: number): TimeSlot => {
-    const dur = toMin(b.slot.end) - toMin(b.slot.start);
-    const d = Math.max(0, Math.min(DAYS.length - 1, dayIdx));
-    const s = Math.max(START_HOUR * 60, Math.min(END_HOUR * 60 - dur, startMin));
-    return { day: DAYS[d], start: toHHMM(s), end: toHHMM(s + dur) };
+  /**
+   * 끌어 놓은 결과. 첫 번째가 끌던 블록이고, 교과 수학이면 짝 세션(월·수 / 화·목)이 같은 만큼 따라간다.
+   * Shift+드래그면 그 블록만 옮긴다. 미리보기와 실제 이동이 같은 계산을 쓰므로 보인 자리에 그대로 들어간다.
+   */
+  const movesOf = (e: DragMoveEvent | DragEndEvent): { block: TimetableBlock; slot: TimeSlot }[] => {
+    const block = tt.blocks.find((b) => b.key === String(e.active.id));
+    if (!block || block.courseId === undefined || block.sessionIdx === undefined) return [];
+    const slot = dropSlot(block.slot, e.delta.x, e.delta.y);
+    const alone = !isLinked(block) || !!(e.activatorEvent as MouseEvent | null)?.shiftKey;
+    const sibs = alone
+      ? []
+      : tt.blocks.filter((b) => b.courseId === block.courseId && b.key !== block.key && b.sessionIdx !== undefined);
+    return [{ block, slot }, ...sibs.map((b) => ({ block: b, slot: followSlot(b.slot, block.slot, slot) }))];
+  };
+
+  const handleDragMove = (e: DragMoveEvent) => {
+    const next = movesOf(e).map((m) => m.slot);
+    // 칸이 바뀔 때만 다시 그린다
+    setGhosts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   };
 
   const handleDragEnd = (e: DragEndEvent) => {
     setDraggingKey(null);
-    const { active, over } = e;
-    if (!over) return;
-    const m = String(over.id).match(/^cell-(\d+)-(\d+)$/);
-    if (!m) return;
-    const newDayIdx = Number(m[1]);
-    const newStart = slotToMin(Number(m[2]));
-    const block = tt.blocks.find((b) => b.key === String(active.id));
-    if (!block) return;
-    if (block.courseId === undefined || block.sessionIdx === undefined) return;
-    const moved = movedSlot(block, newDayIdx, newStart);
-    onSessionMove(block.key, block.courseId, block.sessionIdx, moved);
-
-    // 교과 수학: Shift 없이 옮기면 짝 세션(월·수 / 화·목)도 같은 만큼 같이 이동.
-    // Shift+드래그면 이 블록만 옮기고, 그 과정은 '분리됨'으로 표시한다.
-    if (!isLinkable(block)) return;
-    const shiftKey = !!(e.activatorEvent as MouseEvent | null)?.shiftKey;
-    if (shiftKey) {
-      if (isLinked(block)) onUnlinkedChange(block.courseId!, true);
-      return;
-    }
-    if (!isLinked(block)) return;
-    const dDay = DAYS.indexOf(moved.day) - DAYS.indexOf(block.slot.day);
-    const dMin = toMin(moved.start) - toMin(block.slot.start);
-    for (const sib of tt.blocks) {
-      if (sib.courseId !== block.courseId || sib.key === block.key || sib.sessionIdx === undefined) continue;
-      onSessionMove(sib.key, sib.courseId!, sib.sessionIdx, movedSlot(sib, DAYS.indexOf(sib.slot.day) + dDay, toMin(sib.slot.start) + dMin));
-    }
+    setGhosts([]);
+    const moves = movesOf(e);
+    if (moves.length === 0) return;
+    const { block, slot } = moves[0];
+    if (slot.day === block.slot.day && slot.start === block.slot.start) return; // 제자리
+    for (const m of moves) onSessionMove(m.block.key, m.block.courseId!, m.block.sessionIdx!, m.slot);
+    // Shift 로 따로 옮긴 교과 수학 과정은 '분리됨'으로 표시한다
+    if (isLinked(block) && (e.activatorEvent as MouseEvent | null)?.shiftKey) onUnlinkedChange(block.courseId!, true);
   };
 
   const gridW = TIME_COL_W + DAYS.length * DAY_W;
@@ -383,12 +395,15 @@ export default function MonthlyTimetable({
         <div className="tt-scroll">
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCenter}
             onDragStart={(e: DragStartEvent) => {
               setSelected(String(e.active.id));
               setDraggingKey(String(e.active.id));
             }}
-            onDragCancel={() => setDraggingKey(null)}
+            onDragMove={handleDragMove}
+            onDragCancel={() => {
+              setDraggingKey(null);
+              setGhosts([]);
+            }}
             onDragEnd={handleDragEnd}
           >
             <div className="tt-grid" style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', width: gridW, height: gridH }}>
@@ -427,6 +442,9 @@ export default function MonthlyTimetable({
                 {DAYS.map((_, dayIdx) =>
                   Array.from({ length: SLOT_COUNT }).map((_, s) => <Cell key={`c-${dayIdx}-${s}`} dayIdx={dayIdx} slot={s} />)
                 )}
+                {ghosts.map((g, i) => (
+                  <DropGhost key={i} slot={g} />
+                ))}
                 {tt.blocks.map((b) => (
                   <Block
                     key={b.key}

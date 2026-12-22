@@ -11,6 +11,7 @@ import JourneySummary from './components/JourneySummary';
 import ExportBar from './components/ExportBar';
 import Select from '../components/Select';
 import type { Student } from '../lib/assessment';
+import { sortStudents } from '../lib/studentOrder';
 import {
   Course,
   GRADES,
@@ -81,7 +82,16 @@ interface Props {
 export default function RoadmapPage({ store, setStore, students, studentId, setStudentId }: Props) {
   const storeRef = useRef(store);
   storeRef.current = store;
-  const updateCourses = (fn: (courses: Course[]) => Course[]) => setStore({ ...storeRef.current, courses: fn(storeRef.current.courses) });
+  /**
+   * 과정 데이터 저장은 모두 이것을 거친다. 화면이 다시 그려지기 전에 연달아 고쳐도 앞의 것이
+   * 사라지지 않도록 storeRef 를 바로 새 값으로 바꾼다. 전에는 바꾸지 않아서, 시간표에서 짝 수업
+   * (월·수)을 함께 옮기면 끌던 블록의 이동이 짝의 이동에 덮여 제자리로 돌아갔다(2026-12-22 고침).
+   */
+  const commitStore = (next: StoreData) => {
+    storeRef.current = next;
+    setStore(next);
+  };
+  const updateCourses = (fn: (courses: Course[]) => Course[]) => commitStore({ ...storeRef.current, courses: fn(storeRef.current.courses) });
 
   const student = students.find((s) => s.id === studentId);
   /** 상담 상태를 저장하는 키. 학생을 고르지 않았을 때도 '_' 에 자동 저장해 다시 열면 이어진다 */
@@ -100,6 +110,9 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   const setForcedFor = (id: string, v: boolean) =>
     setForced((f) => (v ? (f.includes(id) ? f : [...f, id]) : f.filter((x) => x !== id)));
 
+  /** 학생 정보에서 학년을 알 수 없을 때(학생 미선택, 고1 등)만 이 화면에서 고른 학년을 기억한다 */
+  const ownGrade = toRoadmapGrade(student?.grade) ? undefined : info.grade;
+
   /** 현재 상담 상태를 학생에 붙여 저장할 형태로 */
   const toConsultState = (): ConsultState => ({
     track,
@@ -111,13 +124,14 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     mathLaneCount,
     unlinked,
     forced,
+    ...(ownGrade ? { grade: ownGrade } : {}),
     updatedAt: new Date().toISOString(),
   });
   const applyConsultState = (c: ConsultState | undefined, s: Student | undefined, courses: Course[]) => {
     setTrack(c?.track ?? toTrack(s?.targetSchools) ?? '영재학교');
     setInfo({
       studentName: s?.name ?? '',
-      grade: toRoadmapGrade(s?.grade) ?? '중1',
+      grade: toRoadmapGrade(s?.grade) ?? c?.grade ?? '중1',
       month: THIS_MONTH,
       mathIdx: c?.mathIdx ?? DEFAULT_MATH_IDX,
       sciIdx: c?.sciIdx ?? DEFAULT_SCI_IDX,
@@ -147,7 +161,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     // 학생 id로 저장되면 이름 키는 더 필요 없다
     const nk = id !== '_' ? nameKey(students.find((x) => x.id === id)) : undefined;
     if (nk && nk in consults) delete consults[nk];
-    setStore({ ...cur, consults });
+    commitStore({ ...cur, consults });
   };
   const pickStudent = (id: string) => {
     if (studentId !== id) persistNow(studentKey, toConsultState());
@@ -170,8 +184,16 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   }, [student?.name, student?.grade]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 상담 상태가 바뀌면 (학생이 골라져 있을 때) 잠시 뒤 학생에 붙여 저장. 저장된 것과 같으면 쓰지 않는다
-  const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, hidden, mathLaneCount, unlinked, forced });
+  const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, hidden, mathLaneCount, unlinked, forced, g: ownGrade });
+  /** 아직 저장하지 않은 변경. 화면을 떠날 때 저장한다 */
+  const pendingSave = useRef<(() => void) | null>(null);
+  const firstRun = useRef(true);
   useEffect(() => {
+    // 처음 한 번은 저장된 상태를 펴기 전의 기본값이다. 이것으로 저장된 상태를 덮지 않는다
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
     const saved = savedFor(studentKey, student);
     const savedKey = saved
       ? JSON.stringify({
@@ -184,13 +206,29 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
           mathLaneCount: saved.mathLaneCount,
           unlinked: saved.unlinked,
           forced: saved.forced,
+          g: ownGrade && saved.grade,
         })
       : null;
+    pendingSave.current = null;
     if (savedKey === stateKey) return;
-    const t = window.setTimeout(() => persistNow(studentKey, toConsultState()), 400);
+    const save = () => {
+      pendingSave.current = null;
+      persistNow(studentKey, toConsultState());
+    };
+    pendingSave.current = save;
+    const t = window.setTimeout(save, 400);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateKey, studentKey]);
+  // 고치자마자 다른 화면으로 가거나 새로고침해도 마지막 변경이 남게 한다
+  useEffect(() => {
+    const flush = () => pendingSave.current?.();
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
 
   const resetAll = () => {
     if (
@@ -204,7 +242,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     delete consults[studentKey];
     const nk = nameKey(student);
     if (nk) delete consults[nk];
-    setStore({ ...def, consults });
+    commitStore({ ...def, consults });
     applyConsultState(undefined, student, def.courses);
   };
 
@@ -236,7 +274,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     try {
       const parsed = JSON.parse(await file.text()) as Partial<SavedFile>;
       if (!Array.isArray(parsed.courses)) throw new Error('courses 배열이 없습니다');
-      setStore({ ...storeRef.current, courses: parsed.courses, plans: mergePlans(parsed.plans) });
+      commitStore({ ...storeRef.current, courses: parsed.courses, plans: mergePlans(parsed.plans) });
       const c = parsed.consult;
       if (c) {
         // 학생이 골라져 있으면 이름·학년은 학생 탭 값을 유지한다
@@ -257,7 +295,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
 
   const studentOptions = [
     { value: '', label: '학생 미선택' },
-    ...students.map((s) => ({ value: s.id, label: s.name, note: [s.school, s.grade].filter(Boolean).join(' ') })),
+    ...sortStudents(students).map((s) => ({ value: s.id, label: s.name, note: [s.school, s.grade].filter(Boolean).join(' ') })),
   ];
   const savedAt = savedFor(studentKey, student)?.updatedAt;
 
