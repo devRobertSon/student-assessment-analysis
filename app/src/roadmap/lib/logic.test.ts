@@ -13,6 +13,7 @@ import {
   remainingCourses,
   sessionKey,
   shiftedRange,
+  withStudentSchedules,
 } from './logic';
 
 const { courses, plans } = defaultStore();
@@ -204,7 +205,7 @@ describe('교과 블록 배치(gyoLaneLayout) — 중2 9월', () => {
     expect(withF[0].startIdx).toBe(42);
     expect(withF[1].course.name).toBe('공통수학1'); // 그 뒤로 밀려 일렬
     // 시간표에도 들어간다
-    const tt = buildMonthlyTimetable(courses, '영재학교', atIdx, atIdx, {}, {}, { ...PROGRESS, forced: ['gyo_math_2'] });
+    const tt = buildMonthlyTimetable(courses, '영재학교', atIdx, atIdx, {}, { ...PROGRESS, forced: ['gyo_math_2'] });
     expect(tt.blocks.some((b) => b.courseId === 'gyo_math_2')).toBe(true);
   });
   it('과학을 아직 안 한 학생(완료 = 없음, current 0)은 중1-1학기부터 오늘에서 시작', () => {
@@ -218,7 +219,7 @@ describe('교과 블록 배치(gyoLaneLayout) — 중2 9월', () => {
 
 describe('월별 시간표(buildMonthlyTimetable) — 영재학교 중2 9월', () => {
   const atIdx = nowIndex('중2', 9);
-  const tt = buildMonthlyTimetable(courses, '영재학교', atIdx, atIdx, {}, {}, PROGRESS);
+  const tt = buildMonthlyTimetable(courses, '영재학교', atIdx, atIdx, {}, PROGRESS);
 
   it('그 달 진행 중인 과정 + 그 달에 배치된 교과 블록이 들어간다', () => {
     const labels = tt.blocks.map((b) => b.label);
@@ -231,8 +232,8 @@ describe('월별 시간표(buildMonthlyTimetable) — 영재학교 중2 9월', (
     expect(labels).not.toContain('공통수학2');
   });
   it('유전 특강은 중2 10월·11월 시간표에만 올라간다', () => {
-    const oct = buildMonthlyTimetable(courses, '영재학교', nowIndex('중2', 10), atIdx, {}, {}, PROGRESS);
-    const dec = buildMonthlyTimetable(courses, '영재학교', nowIndex('중2', 12), atIdx, {}, {}, PROGRESS);
+    const oct = buildMonthlyTimetable(courses, '영재학교', nowIndex('중2', 10), atIdx, {}, PROGRESS);
+    const dec = buildMonthlyTimetable(courses, '영재학교', nowIndex('중2', 12), atIdx, {}, PROGRESS);
     expect(oct.blocks.map((b) => b.label)).toContain('유전 특강');
     expect(dec.blocks.map((b) => b.label)).not.toContain('유전 특강');
   });
@@ -240,7 +241,7 @@ describe('월별 시간표(buildMonthlyTimetable) — 영재학교 중2 9월', (
     expect(tt.blocks.find((b) => b.label === 'KMO 대수')!.teacher).toBeUndefined();
     expect(tt.blocks.find((b) => b.label === '공통수학1')!.teacher).toBeUndefined();
     const withT = courses.map((c) => (c.id === 'yj_kmo_algebra' ? { ...c, teacher: '홍길동' } : c));
-    const tt2 = buildMonthlyTimetable(withT, '영재학교', atIdx, atIdx, {}, {}, PROGRESS);
+    const tt2 = buildMonthlyTimetable(withT, '영재학교', atIdx, atIdx, {}, PROGRESS);
     expect(tt2.blocks.find((b) => b.label === 'KMO 대수')!.teacher).toBe('홍길동');
   });
   it('주 2회 과정(공통수학1)은 세션마다 블록이 생긴다', () => {
@@ -248,18 +249,42 @@ describe('월별 시간표(buildMonthlyTimetable) — 영재학교 중2 9월', (
     expect(blocks.length).toBe(2);
     expect(blocks.map((b) => b.slot.day).sort()).toEqual(['수', '월']); // 수학 기본 월·수
   });
-  it('드래그(slotOverride)는 해당 세션만 바꾼다', () => {
-    const moved = buildMonthlyTimetable(courses, '영재학교', atIdx, atIdx, {}, {
-      [sessionKey('gyo_math_6', 0)]: { day: '월', start: '19:00', end: '21:00' },
-    }, PROGRESS);
-    expect(moved.blocks.find((b) => b.key === sessionKey('gyo_math_6', 0))!.slot.day).toBe('월');
-    expect(moved.blocks.find((b) => b.key === sessionKey('gyo_math_6', 1))!.slot.day).toBe('수'); // 수학 기본 월·수 1.5h
-  });
   it('다음 달로 넘어가면 교과 블록 배치에 따라 바뀐다', () => {
-    const later = buildMonthlyTimetable(courses, '영재학교', atIdx + 6, atIdx, {}, {}, PROGRESS);
+    const later = buildMonthlyTimetable(courses, '영재학교', atIdx + 6, atIdx, {}, PROGRESS);
     const labels = later.blocks.map((b) => b.label);
     expect(labels).toContain('공통수학2');
     expect(labels).not.toContain('공통수학1');
+  });
+});
+
+describe('학생별 수업 시간(withStudentSchedules)', () => {
+  const atIdx = nowIndex('중2', 9);
+  const math = (list: Course[]) =>
+    buildMonthlyTimetable(list, '영재학교', atIdx, atIdx, {}, PROGRESS)
+      .blocks.filter((b) => b.courseId === 'gyo_math_6')
+      .map((b) => `${b.slot.day}${b.slot.start}`);
+  const moved = [
+    { day: '화' as const, start: '19:00', end: '20:30' },
+    { day: '목' as const, start: '19:00', end: '20:30' },
+  ];
+
+  it('옮긴 학생의 시간표만 바뀌고, 공통 시간과 다른 학생은 그대로다', () => {
+    const before = JSON.stringify(courses);
+    expect(math(withStudentSchedules(courses, { gyo_math_6: moved }))).toEqual(['화19:00', '목19:00']);
+    expect(math(withStudentSchedules(courses, {}))).toEqual(['월16:00', '수16:00']);
+    expect(JSON.stringify(courses)).toBe(before);
+  });
+
+  it('공통 시간을 고치면 따로 옮기지 않은 학생만 따라간다', () => {
+    const changed = courses.map((c) => (c.id === 'gyo_math_6' ? { ...c, schedule: [{ day: '금' as const, start: '10:00', end: '11:30' }] } : c));
+    expect(math(withStudentSchedules(changed, {}))).toEqual(['금10:00']);
+    expect(math(withStudentSchedules(changed, { gyo_math_6: moved }))).toEqual(['화19:00', '목19:00']);
+  });
+
+  it('예전 상담 파일의 이동값은 그 세션에만 얹고, 새로 옮긴 시간이 있으면 그것을 쓴다', () => {
+    const old = { [sessionKey('gyo_math_6', 0)]: { day: '일' as const, start: '09:00', end: '10:30' } };
+    expect(math(withStudentSchedules(courses, {}, old))).toEqual(['일09:00', '수16:00']);
+    expect(math(withStudentSchedules(courses, { gyo_math_6: moved }, old))).toEqual(['화19:00', '목19:00']);
   });
 });
 

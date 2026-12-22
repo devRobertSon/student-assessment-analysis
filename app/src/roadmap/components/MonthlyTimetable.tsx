@@ -50,13 +50,13 @@ interface Props {
   /** 상담 월(= 오늘) 인덱스 — 시간표는 이 달 한 장만 만든다 */
   atIdx: number;
   shifts: Record<string, number>;
-  slotOverrides: Record<string, TimeSlot>;
-  /** 블록을 드래그해 요일/시간을 옮김 → 과정의 수업 시간(관리 탭·상세 정보)에 반영 */
-  onSessionMove: (sessionKey: string, courseId: string, sessionIdx: number, slot: TimeSlot) => void;
-  /** 블록을 선택한 뒤 위/아래 가장자리를 끌어 시간을 늘리고 줄임 → 과정의 수업 시간에 반영 */
-  onSessionResize: (sessionKey: string, courseId: string, sessionIdx: number, slot: TimeSlot) => void;
-  /** 선택된 블록을 다시 클릭하면 뜨는 편집 팝업(요일·시간·선생님)의 저장 → 과정 데이터에 반영 */
+  /** 블록을 끌어 옮기거나 위/아래 가장자리로 시간을 늘리고 줄임 → 이 학생의 수업 시간에만 반영 */
+  onSessionSlot: (courseId: string, sessionIdx: number, slot: TimeSlot) => void;
+  /** 선택된 블록을 다시 클릭하면 뜨는 편집 팝업의 저장 → 요일·시간은 이 학생에게만, 선생님은 과정 데이터에 */
   onCourseChange: (course: Course) => void;
+  /** 이 학생만의 시간을 쓰는 과정이면 모든 학생의 공통 시간, 아니면 undefined */
+  commonTimeOf: (courseId: string) => TimeSlot[] | undefined;
+  onUseCommonTime: (courseId: string) => void;
   /** 팝업의 '제거' → 이 학생 로드맵·시간표에서 과정 숨김 */
   onHideCourse: (courseId: string) => void;
   /** 세션을 따로 움직이기로 한(분리된) 교과 수학 과정 id — 학생별. 기본은 함께 움직임 */
@@ -228,10 +228,10 @@ export default function MonthlyTimetable({
   track,
   atIdx,
   shifts,
-  slotOverrides,
-  onSessionMove,
-  onSessionResize,
+  onSessionSlot,
   onCourseChange,
+  commonTimeOf,
+  onUseCommonTime,
   onHideCourse,
   unlinked,
   onUnlinkedChange,
@@ -272,7 +272,7 @@ export default function MonthlyTimetable({
       const b = blocksRef.current.find((x) => x.key === r.key);
       if (!b || b.courseId === undefined || b.sessionIdx === undefined) return;
       if (r.start === r.origStart && r.end === r.origEnd) return;
-      onSessionResize(r.key, b.courseId, b.sessionIdx, { day: b.slot.day, start: toHHMM(r.start), end: toHHMM(r.end) });
+      onSessionSlot(b.courseId, b.sessionIdx, { day: b.slot.day, start: toHHMM(r.start), end: toHHMM(r.end) });
       // 함께 움직이는 교과 수학이면 짝 세션의 시간도 같은 만큼 늘리고 줄인다
       if (isLinkable(b) && !unlinked.includes(b.courseId)) {
         const dS = r.start - r.origStart;
@@ -282,7 +282,7 @@ export default function MonthlyTimetable({
           const s = Math.max(START_HOUR * 60, toMin(sib.slot.start) + dS);
           const en = Math.min(END_HOUR * 60, toMin(sib.slot.end) + dE);
           if (en - s < SLOT_MIN) continue;
-          onSessionResize(sib.key, sib.courseId!, sib.sessionIdx, { day: sib.slot.day, start: toHHMM(s), end: toHHMM(en) });
+          onSessionSlot(sib.courseId!, sib.sessionIdx, { day: sib.slot.day, start: toHHMM(s), end: toHHMM(en) });
         }
       }
     };
@@ -303,8 +303,8 @@ export default function MonthlyTimetable({
   // 이번 달(상담 월) 한 장만 — 미래 월 시간표는 만들지 않음
   const viewIdx = atIdx;
   const tt = useMemo(
-    () => buildMonthlyTimetable(courses, track, viewIdx, atIdx, shifts, slotOverrides, progress),
-    [courses, track, viewIdx, atIdx, shifts, slotOverrides, progress]
+    () => buildMonthlyTimetable(courses, track, viewIdx, atIdx, shifts, progress),
+    [courses, track, viewIdx, atIdx, shifts, progress]
   );
 
   blocksRef.current = tt.blocks;
@@ -346,7 +346,7 @@ export default function MonthlyTimetable({
     if (moves.length === 0) return;
     const { block, slot } = moves[0];
     if (slot.day === block.slot.day && slot.start === block.slot.start) return; // 제자리
-    for (const m of moves) onSessionMove(m.block.key, m.block.courseId!, m.block.sessionIdx!, m.slot);
+    for (const m of moves) onSessionSlot(m.block.courseId!, m.block.sessionIdx!, m.slot);
     // Shift 로 따로 옮긴 교과 수학 과정은 '분리됨'으로 표시한다
     if (isLinked(block) && (e.activatorEvent as MouseEvent | null)?.shiftKey) onUnlinkedChange(block.courseId!, true);
   };
@@ -389,7 +389,7 @@ export default function MonthlyTimetable({
           <span>
             <span className="swatch" style={{ background: COLORS.교과과학.fill }} /> 교과 과학
           </span>
-          <span className="hint">블록을 드래그해 요일·시간을 옮기세요</span>
+          <span className="hint">블록을 드래그해 요일·시간을 옮기세요 (이 학생에게만 적용)</span>
         </div>
 
         <div className="tt-scroll">
@@ -482,6 +482,11 @@ export default function MonthlyTimetable({
               setPopupCourseId(null);
             }}
             onClose={() => setPopupCourseId(null)}
+            commonTime={commonTimeOf(popupCourse.id)}
+            onUseCommonTime={() => {
+              onUseCommonTime(popupCourse.id);
+              setPopupCourseId(null);
+            }}
             onRemove={() => {
               onHideCourse(popupCourse.id);
               setPopupCourseId(null);

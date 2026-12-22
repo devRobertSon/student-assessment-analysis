@@ -11,7 +11,10 @@ export interface ConsultState {
   mathIdx: number;
   sciIdx: number;
   shifts: Record<string, number>;
+  /** 예전 방식의 세션별 이동값. 새로 쓰지 않고, 예전 상담 파일을 읽을 때만 쓴다 */
   slotOverrides: Record<string, TimeSlot>;
+  /** 이 학생만의 수업 시간(과정 id → 수업 전체). 없는 과정은 로드맵 관리의 공통 시간을 따른다 */
+  schedules?: Record<string, TimeSlot[]>;
   hidden: string[];
   mathLaneCount: number;
   unlinked: string[];

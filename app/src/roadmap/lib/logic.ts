@@ -212,6 +212,24 @@ export function gyoLaneLayout(
 }
 
 /**
+ * 이 학생의 수업 시간을 얹은 과정 목록. 화면은 이것만 보고, 과정 데이터(모든 학생의 공통 시간)는 그대로 둔다.
+ *  - schedules: 시간표나 팝업에서 이 학생 시간으로 고친 과정(과정 id → 수업 전체)
+ *  - slotOverrides: 예전 상담 파일의 세션별 이동값. schedules 가 있는 과정에는 쓰지 않는다
+ */
+export function withStudentSchedules(
+  courses: Course[],
+  schedules: Record<string, TimeSlot[]>,
+  slotOverrides: Record<string, TimeSlot> = {}
+): Course[] {
+  return courses.map((c) => {
+    const own = schedules[c.id];
+    if (own) return { ...c, schedule: own };
+    if (!c.schedule.some((_, i) => sessionKey(c.id, i) in slotOverrides)) return c;
+    return { ...c, schedule: c.schedule.map((s, i) => slotOverrides[sessionKey(c.id, i)] ?? s) };
+  });
+}
+
+/**
  * 특정 월(viewIdx)의 주간 시간표:
  *  - 목표 학교(track)에서 그 달에 진행 중인 과정
  *  - 교과(공통) 과정 중 학생 진도 기준으로 그 달에 배치된 블록
@@ -223,7 +241,6 @@ export function buildMonthlyTimetable(
   viewIdx: number,
   atIdx: number,
   shifts: Record<string, number>,
-  slotOverrides: Record<string, TimeSlot>,
   progress: GyoProgress
 ): MonthlyTimetable {
   const gyoRange = new Map<string, { startIdx: number; endIdx: number }>();
@@ -237,12 +254,9 @@ export function buildMonthlyTimetable(
     else if (visibleForTrack(c, track, progress.forced ?? [])) range = shiftedRange(c, shifts[c.id] ?? 0);
     if (!range) continue;
     if (range.startIdx > viewIdx + 0.5 || range.endIdx < viewIdx) continue; // 이 달과 안 겹침
-    c.schedule.forEach((base, i) => {
-      const key = sessionKey(c.id, i);
-      const slot = slotOverrides[key] ?? base;
-      if (!slot) return;
+    c.schedule.forEach((slot, i) => {
       blocks.push({
-        key,
+        key: sessionKey(c.id, i),
         courseId: c.id,
         sessionIdx: i,
         gyo: c.track === '공통' ? (c.subject === '수학' ? 'math' : 'sci') : undefined,

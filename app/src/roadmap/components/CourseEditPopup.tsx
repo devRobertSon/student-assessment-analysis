@@ -8,13 +8,16 @@ interface Props {
   onSave: (course: Course) => void;
   onClose: () => void;
   onRemove: () => void;
+  /** 이 학생만의 시간을 쓰는 중이면 모든 학생의 공통 시간. 같으면 undefined */
+  commonTime?: TimeSlot[];
+  onUseCommonTime: () => void;
   /** (교과 수학) 시간표에서 월·수 / 화·목 세션을 함께 움직일지 — 학생별 설정. 없으면 스위치를 숨김 */
   linked?: boolean;
   onLinkedChange?: (linked: boolean) => void;
 }
 
-/** 로드맵 블록 클릭 시 뜨는 팝업: 요일·시간(세션)·담당쌤 편집 → 관리 탭(과정 데이터)에 반영 */
-export default function CourseEditPopup({ course, onSave, onClose, onRemove, linked, onLinkedChange }: Props) {
+/** 로드맵·시간표 블록을 두 번 누르면 뜨는 팝업. 요일·시간은 이 학생에게만, 담당쌤은 과정 데이터(모든 학생)에 반영 */
+export default function CourseEditPopup({ course, onSave, onClose, onRemove, commonTime, onUseCommonTime, linked, onLinkedChange }: Props) {
   const [teacher, setTeacher] = useState(course.teacher ?? '');
   const [sessions, setSessions] = useState<TimeSlot[]>(course.schedule.map((s) => ({ ...s })));
 
@@ -38,12 +41,12 @@ export default function CourseEditPopup({ course, onSave, onClose, onRemove, lin
         </p>
 
         <label className="modal-field">
-          담당 선생님
+          담당 선생님 (모든 학생 공통)
           <input value={teacher} onChange={(e) => setTeacher(e.target.value)} placeholder="이름" />
         </label>
 
         <div className="modal-field">
-          <span>수업 (요일·시간 · 주 N회)</span>
+          <span>이 학생의 수업 시간 (요일·시간 · 주 N회)</span>
           <div className="sessions">
             {sessions.map((s, i) => (
               <div className="session-row" key={i}>
@@ -66,6 +69,14 @@ export default function CourseEditPopup({ course, onSave, onClose, onRemove, lin
               + 세션(주 N회)
             </button>
           </div>
+          {commonTime && (
+            <p className="modal-common">
+              공통 시간은 {commonTime.map((s) => `${s.day} ${s.start}~${s.end}`).join(', ')} 입니다.
+              <button type="button" className="mini" onClick={onUseCommonTime}>
+                공통 시간으로 되돌리기
+              </button>
+            </p>
+          )}
         </div>
 
         {onLinkedChange && (
@@ -82,7 +93,7 @@ export default function CourseEditPopup({ course, onSave, onClose, onRemove, lin
 
         <div className="modal-actions">
           <button className="primary" disabled={badTime} onClick={() => onSave({ ...course, teacher: teacher || undefined, schedule: sessions })}>
-            저장 (관리 탭 반영)
+            저장
           </button>
           <button onClick={onClose}>취소</button>
           <button className="danger" onClick={onRemove}>

@@ -7,6 +7,7 @@ import {
   MATH_LANE_LABELS,
   Milestone,
   Subject,
+  TimeSlot,
   Track,
   TrackPlan,
   courseColor,
@@ -124,8 +125,11 @@ interface Props {
   onShiftChange: (courseId: string, shift: number) => void;
   /** 가장자리 드래그로 바뀐 과정의 시작/종료 위치(0.5월 단위) → 관리 탭 데이터에 반영 */
   onCourseRange: (courseId: string, range: { startPos: number; endPos: number }) => void;
-  /** 팝업에서 저장한 과정(세션·담당쌤) → 관리 탭 데이터에 반영 */
+  /** 팝업에서 저장한 과정 → 요일·시간은 이 학생에게만, 담당쌤은 과정 데이터에 반영 */
   onCourseChange: (course: Course) => void;
+  /** 이 학생만의 시간을 쓰는 과정이면 모든 학생의 공통 시간, 아니면 undefined */
+  commonTimeOf: (courseId: string) => TimeSlot[] | undefined;
+  onUseCommonTime: (courseId: string) => void;
   /** 이 학생 로드맵에서 블록 제거 */
   onHide: (courseId: string) => void;
   /** 로드맵에 넣지 않은(접어 둔) 과정 — 아래 '추가 과목'에서 클릭하거나 끌어다 넣으면 추가 */
@@ -205,6 +209,8 @@ export default function RemainingRoadmap({
   onShiftChange,
   onCourseRange,
   onCourseChange,
+  commonTimeOf,
+  onUseCommonTime,
   onHide,
   hiddenCourses,
   onShow,
@@ -1019,6 +1025,11 @@ export default function RemainingRoadmap({
           onClose={() => {
             setPopupId(null);
             setSelected(null);
+          }}
+          commonTime={commonTimeOf(popupCourse.id)}
+          onUseCommonTime={() => {
+            onUseCommonTime(popupCourse.id);
+            setPopupId(null);
           }}
           onRemove={() => {
             onHide(popupCourse.id);

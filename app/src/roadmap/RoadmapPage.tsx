@@ -27,7 +27,7 @@ import {
   posToStartYM,
   ymLabel,
 } from './data/roadmap';
-import { journeySummary, nowIndex, remainingCourses } from './lib/logic';
+import { journeySummary, nowIndex, remainingCourses, sessionKey, withStudentSchedules } from './lib/logic';
 import { ConsultState, StoreData, defaultStore, mergePlans } from './lib/store';
 
 /** 상담 월 = 오늘의 실제 월(미래로 바꾸지 않음) */
@@ -54,6 +54,7 @@ interface SavedFile {
     track: Track;
     shifts: Record<string, number>;
     slotOverrides: Record<string, TimeSlot>;
+    schedules?: Record<string, TimeSlot[]>;
     hidden: string[];
     mathLaneCount?: number;
     unlinked?: string[];
@@ -101,6 +102,8 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   const [track, setTrack] = useState<Track>('영재학교');
   const [shifts, setShifts] = useState<Record<string, number>>({});
   const [slotOverrides, setSlotOverrides] = useState<Record<string, TimeSlot>>({});
+  /** 이 학생만의 수업 시간(과정 id → 수업 전체) */
+  const [schedules, setSchedules] = useState<Record<string, TimeSlot[]>>({});
   const [hidden, setHidden] = useState<string[]>(() => defaultHiddenIds(store.courses));
   const [mathLaneCount, setMathLaneCount] = useState(1);
   const [unlinked, setUnlinked] = useState<string[]>([]);
@@ -120,6 +123,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     sciIdx: info.sciIdx,
     shifts,
     slotOverrides,
+    schedules,
     hidden,
     mathLaneCount,
     unlinked,
@@ -138,6 +142,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     });
     setShifts(c?.shifts ?? {});
     setSlotOverrides(c?.slotOverrides ?? {});
+    setSchedules(c?.schedules ?? {});
     setHidden(c?.hidden ?? defaultHiddenIds(courses));
     setMathLaneCount(c?.mathLaneCount ?? 1);
     setUnlinked(c?.unlinked ?? []);
@@ -184,7 +189,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   }, [student?.name, student?.grade]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 상담 상태가 바뀌면 (학생이 골라져 있을 때) 잠시 뒤 학생에 붙여 저장. 저장된 것과 같으면 쓰지 않는다
-  const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, hidden, mathLaneCount, unlinked, forced, g: ownGrade });
+  const stateKey = JSON.stringify({ track, m: info.mathIdx, s: info.sciIdx, shifts, slotOverrides, schedules, hidden, mathLaneCount, unlinked, forced, g: ownGrade });
   /** 아직 저장하지 않은 변경. 화면을 떠날 때 저장한다 */
   const pendingSave = useRef<(() => void) | null>(null);
   const firstRun = useRef(true);
@@ -202,6 +207,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
           s: saved.sciIdx,
           shifts: saved.shifts,
           slotOverrides: saved.slotOverrides,
+          schedules: saved.schedules ?? {},
           hidden: saved.hidden,
           mathLaneCount: saved.mathLaneCount,
           unlinked: saved.unlinked,
@@ -233,7 +239,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   const resetAll = () => {
     if (
       !confirm(
-        '초기화할까요?\n\n· 이 학생의 상담 상태(블록 이동, 추가/제거, 레인, 세션 분리, 다시 듣기)를 지웁니다\n· 과정·수업 시간·입시 단계 데이터를 앱 기본값으로 되돌립니다 (로드맵 관리에서 고친 내용도 지워지며, 로그인 중이면 다른 기기에도 반영됩니다)\n\n다른 학생의 상담 상태와 저장한 JSON 파일은 그대로 남습니다.'
+        '초기화할까요?\n\n· 이 학생의 상담 상태(블록 이동, 수업 시간, 추가/제거, 레인, 세션 분리, 다시 듣기)를 지웁니다\n· 과정·수업 시간·입시 단계 데이터를 앱 기본값으로 되돌립니다 (로드맵 관리에서 고친 내용도 지워지며, 로그인 중이면 다른 기기에도 반영됩니다)\n\n다른 학생의 상담 상태와 저장한 JSON 파일은 그대로 남습니다.'
       )
     )
       return;
@@ -252,7 +258,40 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     [info.mathIdx, info.sciIdx, forced]
   );
 
-  const visibleCourses = useMemo(() => store.courses.filter((c) => !hidden.includes(c.id)), [store.courses, hidden]);
+  const visibleCourses = useMemo(
+    () => withStudentSchedules(store.courses.filter((c) => !hidden.includes(c.id)), schedules, slotOverrides),
+    [store.courses, hidden, schedules, slotOverrides]
+  );
+
+  // ── 이 학생의 수업 시간 ─────────────────────────────────────
+  // 시간표에서 옮기거나 팝업에서 고친 시각은 이 학생에게만 적용한다(2026-12-22 원장님 말씀).
+  // 전에는 과정 데이터를 고쳐 그 과정을 듣는 모든 학생의 시각이 바뀌었다.
+  // 모든 학생의 공통 시간은 로드맵 관리에서만 고친다.
+  const setSessionSlot = (courseId: string, sessionIdx: number, slot: TimeSlot) =>
+    setSchedules((own) => {
+      const cur = own[courseId] ?? visibleCourses.find((c) => c.id === courseId)?.schedule;
+      return cur ? { ...own, [courseId]: cur.map((s, i) => (i === sessionIdx ? { ...slot } : s)) } : own;
+    });
+  /** 팝업 저장: 수업 시간은 이 학생에게만, 담당 선생님은 과정 데이터에 */
+  const saveCourseEdit = (course: Course) => {
+    const before = visibleCourses.find((c) => c.id === course.id);
+    if (!before) return;
+    if (JSON.stringify(before.schedule) !== JSON.stringify(course.schedule)) setSchedules((own) => ({ ...own, [course.id]: course.schedule }));
+    if (before.teacher !== course.teacher) updateCourses((cs) => cs.map((c) => (c.id === course.id ? { ...c, teacher: course.teacher } : c)));
+  };
+  /** 이 학생만의 시간을 지우고 공통 시간을 따르게 한다 */
+  const followCommonTime = (courseId: string) => {
+    setSchedules(({ [courseId]: _own, ...rest }) => rest);
+    // 예전 상담 파일의 이동값이 남아 있으면 함께 지운다
+    const keys = (store.courses.find((c) => c.id === courseId)?.schedule ?? []).map((_, i) => sessionKey(courseId, i));
+    setSlotOverrides((s) => (keys.some((k) => k in s) ? Object.fromEntries(Object.entries(s).filter(([k]) => !keys.includes(k))) : s));
+  };
+  /** 공통 시간과 다른 시간을 쓰는 과정이면 그 공통 시간 */
+  const commonTimeOf = (courseId: string): TimeSlot[] | undefined => {
+    const common = store.courses.find((c) => c.id === courseId)?.schedule;
+    const mine = visibleCourses.find((c) => c.id === courseId)?.schedule;
+    return common && mine && JSON.stringify(common) !== JSON.stringify(mine) ? common : undefined;
+  };
   const plan = store.plans[track];
   const journey = useMemo(
     () => journeySummary(visibleCourses, plan, track, atIdx, shifts, progress),
@@ -282,6 +321,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
         setTrack(c.track);
         setShifts(c.shifts ?? {});
         setSlotOverrides(c.slotOverrides ?? {});
+        setSchedules(c.schedules ?? {});
         setHidden(c.hidden ?? []);
         setMathLaneCount(c.mathLaneCount ?? 1);
         setUnlinked(c.unlinked ?? []);
@@ -397,7 +437,9 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
               onCourseRange={(id, r) =>
                 updateCourses((cs) => cs.map((c) => (c.id === id ? { ...c, start: posToStartYM(r.startPos), end: posToEndYM(r.endPos) } : c)))
               }
-              onCourseChange={(course) => updateCourses((cs) => cs.map((c) => (c.id === course.id ? course : c)))}
+              onCourseChange={saveCourseEdit}
+              commonTimeOf={commonTimeOf}
+              onUseCommonTime={followCommonTime}
               onHide={(id) => {
                 setHidden((h) => (h.includes(id) ? h : [...h, id]));
                 setForcedFor(id, false);
@@ -426,28 +468,10 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
             track={track}
             atIdx={atIdx}
             shifts={shifts}
-            slotOverrides={slotOverrides}
-            onSessionMove={(key, courseId, sessionIdx, slot) => {
-              updateCourses((cs) =>
-                cs.map((c) => (c.id === courseId ? { ...c, schedule: c.schedule.map((s, i) => (i === sessionIdx ? { ...slot } : s)) } : c))
-              );
-              setSlotOverrides((s) => {
-                if (!(key in s)) return s;
-                const { [key]: _drop, ...rest } = s;
-                return rest;
-              });
-            }}
-            onSessionResize={(key, courseId, sessionIdx, slot) => {
-              updateCourses((cs) =>
-                cs.map((c) =>
-                  c.id === courseId
-                    ? { ...c, schedule: c.schedule.map((s, i) => (i === sessionIdx ? { ...s, start: slot.start, end: slot.end } : s)) }
-                    : c
-                )
-              );
-              setSlotOverrides((s) => (s[key] ? { ...s, [key]: { ...s[key], start: slot.start, end: slot.end } } : s));
-            }}
-            onCourseChange={(course) => updateCourses((cs) => cs.map((c) => (c.id === course.id ? course : c)))}
+            onSessionSlot={setSessionSlot}
+            onCourseChange={saveCourseEdit}
+            commonTimeOf={commonTimeOf}
+            onUseCommonTime={followCommonTime}
             onHideCourse={(id) => setHidden((h) => (h.includes(id) ? h : [...h, id]))}
             unlinked={unlinked}
             onUnlinkedChange={setUnlinkedFor}
