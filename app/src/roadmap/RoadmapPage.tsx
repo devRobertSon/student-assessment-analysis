@@ -463,13 +463,20 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
       <div className="export-region" ref={exportRef}>
         {/* 인쇄/PNG용 요약 헤더 */}
         <div className="export-summary">
+          <h2>
+            {info.studentName && (
+              <>
+                <b>{info.studentName}</b> 학생 ·{' '}
+              </>
+            )}
+            {track} 준비 로드맵
+          </h2>
           {/* 적어 두지 않은 칸은 밑줄로 남겨 손으로 적는다(리포트의 상담 카드와 같다) */}
           {student && (
             <dl className="es-student">
               {[
                 ['학교', student.school],
                 ['학년', student.grade],
-                ['이름', student.name],
                 ['학생 전화번호', student.contact],
                 ['학부모 전화번호', student.parentContact],
               ].map(([label, value]) => (
@@ -481,7 +488,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
             </dl>
           )}
           <p>
-            <b>{track} 준비 로드맵</b> · 현재 {info.grade} {info.month}월 · 수학 진도 {mathProgress} 완료 · 과학 진도 {sciProgress} 완료
+            현재 {info.grade} {info.month}월 · 수학 진도 {mathProgress} 완료 · 과학 진도 {sciProgress} 완료
             {firstExam ? ` · ${firstExam.name}까지 ${firstExam.monthsLeft}개월` : ''}
             <span className="gen-date"> · 상담일 {today}</span>
           </p>
