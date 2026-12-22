@@ -97,13 +97,29 @@ export function exportStoreJson(data: StoreData): void {
 }
 
 export function parseStoreJson(text: string): StoreData {
-  const parsed = JSON.parse(text) as Partial<StoreData>;
+  const parsed = JSON.parse(text) as Partial<StoreData> & { consult?: unknown };
+  // 학생 상담 파일에도 courses 가 들어 있어, 막지 않으면 모든 학생의 공통 과정이 그 파일 것으로 바뀐다
+  if (parsed.consult) throw new Error('학생 한 명의 상담 파일입니다. 로드맵 화면의 [불러오기]에서 여세요');
   if (!Array.isArray(parsed.courses)) throw new Error('courses 배열이 없습니다');
   return {
     courses: parsed.courses as Course[],
     plans: mergePlans(parsed.plans),
     consults: parsed.consults && typeof parsed.consults === 'object' ? parsed.consults : {},
   };
+}
+
+/**
+ * 과정 목록이 prev → next 로 바뀔 때, 새로 생긴 과정을 이미 상담한 학생들의 '추가 과목'에 접어 둔다.
+ * 그러지 않으면 전에 짜 둔 로드맵에 새 과목이 끼어든다. 파일에서 함께 들어온 상담 상태는 그 파일의 과정에 맞춘 것이라 그대로 둔다.
+ */
+export function foldNewCourses(prev: StoreData, next: StoreData): StoreData {
+  const had = new Set(prev.courses.map((c) => c.id));
+  const added = next.courses.map((c) => c.id).filter((id) => !had.has(id));
+  if (!added.length || !next.consults) return next;
+  const consults = Object.fromEntries(
+    Object.entries(next.consults).map(([key, s]) => [key, s === prev.consults?.[key] ? { ...s, hidden: [...new Set([...s.hidden, ...added])] } : s])
+  );
+  return { ...next, consults };
 }
 
 let _id = 0;

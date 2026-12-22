@@ -22,6 +22,7 @@ import {
   StoreData,
   defaultStore,
   exportStoreJson,
+  foldNewCourses,
   newCourseId,
   parseStoreJson,
 } from '../lib/store';
@@ -84,7 +85,7 @@ export default function AdminPage({ store, onChange }: Props) {
       schedule: defaultScheduleFor('수학'), // 수학 기본: 1시간 30분 × 주 2회(월·수)
       teacher: '',
     };
-    onChange({ ...store, courses: [...store.courses, nc] });
+    onChange(foldNewCourses(store, { ...store, courses: [...store.courses, nc] }));
   };
   /** 과목을 바꾸면 수업 시간도 그 과목의 기본값(수학 1.5h×2회, 과학 2.5h×1회)으로 맞춘다 */
   const changeSubject = (id: string, subject: Subject) => {
@@ -104,7 +105,7 @@ export default function AdminPage({ store, onChange }: Props) {
       const text = await file.text();
       const parsed = parseStoreJson(text);
       // 과정·여정은 파일 것으로 바꾸고, 학생별 상담 상태는 기존 것에 파일 것을 합친다(같은 학생은 파일 것이 우선)
-      onChange({ ...parsed, consults: { ...(store.consults ?? {}), ...(parsed.consults ?? {}) } });
+      onChange(foldNewCourses(store, { ...parsed, consults: { ...(store.consults ?? {}), ...(parsed.consults ?? {}) } }));
       alert('불러왔습니다.');
     } catch (e) {
       alert('JSON을 읽지 못했습니다: ' + (e as Error).message);
@@ -114,7 +115,7 @@ export default function AdminPage({ store, onChange }: Props) {
   const resetAll = () => {
     if (!confirm('모든 과목 설정(과정·수업 시간·입시 단계)을 기본값으로 되돌릴까요?\n\n학생별 상담 상태는 그대로 남습니다.')) return;
     // 학생별 상담 상태(consults)는 과정 설정이 아니므로 지우지 않는다
-    onChange({ ...defaultStore(), consults: store.consults ?? {} });
+    onChange(foldNewCourses(store, { ...defaultStore(), consults: store.consults ?? {} }));
   };
 
   // ── 학교별 여정 단계·시험 편집 ────────────────────────
@@ -337,6 +338,7 @@ export default function AdminPage({ store, onChange }: Props) {
         순서대로 배치(드래그로 이동)됩니다. 세션·담당쌤은 그 블록이 배치된 달의 시간표에 올라갑니다.
         <br />
         이 표의 기간과 수업 시간은 <b>모든 학생의 공통</b>입니다. 로드맵 화면에서 따로 고친 학생은 그 학생의 기간과 시간을 그대로 씁니다.
+        새로 추가한 과정은 이미 상담한 학생에게는 '추가 과목'에 접힌 채로 들어갑니다.
       </p>
 
       <h3 style={{ marginTop: 22 }}>입시 여정 단계 · 시험 (학교별)</h3>

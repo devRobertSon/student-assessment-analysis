@@ -237,6 +237,11 @@ export function withStudentEdits(courses: Course[], { schedules = {}, ranges = {
   });
 }
 
+/** 수업 요일·시각이 같은가 */
+export function sameSchedule(a: TimeSlot[], b: TimeSlot[]): boolean {
+  return a.length === b.length && a.every((s, i) => s.day === b[i].day && s.start === b[i].start && s.end === b[i].end);
+}
+
 /** 기간이 같은가. 교과(공통)는 오늘부터 차례로 놓이므로 길이만 본다 */
 export function sameRange(a: Course, b: Course): boolean {
   if (a.track === '공통') return endPos(a.end) - startPos(a.start) === endPos(b.end) - startPos(b.start);

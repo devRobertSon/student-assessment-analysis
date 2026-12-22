@@ -22,14 +22,14 @@ import {
   TimeSlot,
   Track,
   TRACKS,
-  TrackPlan,
   defaultHiddenIds,
   posToEndYM,
   posToStartYM,
   ymLabel,
 } from './data/roadmap';
-import { journeySummary, nowIndex, remainingCourses, sameRange, sessionKey, withStudentEdits } from './lib/logic';
-import { ConsultState, StoreData, mergePlans } from './lib/store';
+import { journeySummary, nowIndex, remainingCourses, sameRange, sameSchedule, sessionKey, withStudentEdits } from './lib/logic';
+import { ConsultState, StoreData } from './lib/store';
+import { ImportedConsult, consultFromFile, parseConsultFile } from './lib/consultFile';
 
 /** 상담 월 = 오늘의 실제 월(미래로 바꾸지 않음) */
 const THIS_MONTH = new Date().getMonth() + 1;
@@ -44,26 +44,6 @@ const DEFAULT_CONSULT: ConsultInfo = {
   mathIdx: DEFAULT_MATH_IDX,
   sciIdx: DEFAULT_SCI_IDX,
 };
-
-/** 저장/불러오기 파일 형식: 과정·여정 데이터 + 이 학생의 상담 상태 (academy-schedule-generator 와 같은 형식) */
-interface SavedFile {
-  version: 1;
-  courses: Course[];
-  plans?: Record<Track, TrackPlan>;
-  consult?: {
-    info: ConsultInfo;
-    track: Track;
-    shifts: Record<string, number>;
-    slotOverrides: Record<string, TimeSlot>;
-    schedules?: Record<string, TimeSlot[]>;
-    ranges?: Record<string, CourseRange>;
-    hidden: string[];
-    mathLaneCount?: number;
-    unlinked?: string[];
-    forced?: string[];
-    viewIdx?: number; // 구버전 호환용
-  };
-}
 
 /** 학생 탭의 학년 문자열('중1' 등)을 로드맵 학년으로. 로드맵 범위(초5~중3) 밖이면 null */
 const toRoadmapGrade = (g: string | undefined): Grade | null => (g && (GRADES as string[]).includes(g) ? (g as Grade) : null);
@@ -284,7 +264,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   const saveCourseEdit = (course: Course) => {
     const before = visibleCourses.find((c) => c.id === course.id);
     if (!before) return;
-    if (JSON.stringify(before.schedule) !== JSON.stringify(course.schedule)) setSchedules((own) => ({ ...own, [course.id]: course.schedule }));
+    if (!sameSchedule(before.schedule, course.schedule)) setSchedules((own) => ({ ...own, [course.id]: course.schedule }));
     if (before.teacher !== course.teacher) updateCourses((cs) => cs.map((c) => (c.id === course.id ? { ...c, teacher: course.teacher } : c)));
   };
   /** 이 학생만의 시간이나 기간을 지우고 공통을 따르게 한다 */
@@ -304,7 +284,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     const mine = studentCourses.find((c) => c.id === courseId);
     if (!common || !mine) return {};
     return {
-      time: JSON.stringify(common.schedule) !== JSON.stringify(mine.schedule) ? common.schedule : undefined,
+      time: sameSchedule(common.schedule, mine.schedule) ? undefined : common.schedule,
       range: sameRange(common, mine) ? undefined : { start: common.start, end: common.end },
     };
   };
@@ -325,29 +305,56 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
 
   // ── 불러오기 (예전 academy-schedule-generator 상담 JSON 파일 호환) ─────────────
   // 저장은 버튼 없이 자동(학생별 상담 상태 → store.consults). 과정·여정 데이터는 로드맵 관리의 JSON 내보내기로 백업한다.
-  const loadFile = async (file: File) => {
-    try {
-      const parsed = JSON.parse(await file.text()) as Partial<SavedFile>;
-      if (!Array.isArray(parsed.courses)) throw new Error('courses 배열이 없습니다');
-      commitStore({ ...storeRef.current, courses: parsed.courses, plans: mergePlans(parsed.plans) });
-      const c = parsed.consult;
-      if (c) {
-        // 학생이 골라져 있으면 이름·학년은 학생 탭 값을 유지한다
-        setInfo({ ...c.info, month: THIS_MONTH, ...(student ? { studentName: student.name, grade: toRoadmapGrade(student.grade) ?? c.info.grade } : {}) });
-        setTrack(c.track);
-        setShifts(c.shifts ?? {});
-        setSlotOverrides(c.slotOverrides ?? {});
-        setSchedules(c.schedules ?? {});
-        setRanges(c.ranges ?? {});
-        setHidden(c.hidden ?? []);
-        setMathLaneCount(c.mathLaneCount ?? 1);
-        setUnlinked(c.unlinked ?? []);
-        setForced(c.forced ?? []);
+  /**
+   * 예전 상담 파일 열기(여러 개 가능). 파일마다 이름이 같은 학생에게 붙이고, 파일에 있던 과정·기간·시간은
+   * 그 학생에게만 적용한다. 공통 과정과 다른 학생은 바뀌지 않는다.
+   */
+  const loadFiles = async (files: File[]) => {
+    const found: (ImportedConsult & { key: string; registered: boolean })[] = [];
+    const failed: string[] = [];
+    for (const f of files) {
+      try {
+        const got = consultFromFile(parseConsultFile(await f.text()), storeRef.current.courses);
+        const same = students.filter((s) => s.name.trim() === got.name);
+        const target = same.find((s) => s.id === studentId) ?? (same.length === 1 ? same[0] : undefined);
+        if (!target && same.length > 1) throw new Error(`이름이 같은 학생이 ${same.length}명입니다. 그 학생을 먼저 고른 뒤 이 파일만 다시 여세요`);
+        const key = target?.id ?? (got.name ? `name:${got.name}` : studentKey);
+        if (found.some((x) => x.key === key)) throw new Error('같은 학생의 파일을 두 개 골랐습니다. 하나만 고르세요');
+        found.push({ ...got, key, registered: !!target });
+      } catch (e) {
+        failed.push(`· ${f.name}: ${(e as Error).message}`);
       }
-      alert('불러왔습니다.');
-    } catch (e) {
-      alert('파일을 읽지 못했습니다: ' + (e as Error).message);
     }
+    const failedText = failed.length ? `\n\n열지 못한 파일\n${failed.join('\n')}` : '';
+    if (!found.length) {
+      alert(`불러오지 못했습니다.${failedText}`);
+      return;
+    }
+    const line = (x: (typeof found)[number]) => {
+      const at = storeRef.current.consults?.[x.key]?.updatedAt;
+      const notes = [
+        at ? `지금 로드맵은 ${new Date(at).toLocaleDateString('ko-KR')}에 저장된 것` : '',
+        x.registered || !x.name ? '' : '학생 탭에 아직 없음. 같은 이름으로 등록하면 붙습니다',
+        x.missing.length ? `지금 과정 목록에 없어 빠지는 과목: ${x.missing.join(', ')}` : '',
+      ].filter(Boolean);
+      return `· ${x.name || '이름 없음'}${notes.length ? ` (${notes.join(' / ')})` : ''}`;
+    };
+    if (
+      !confirm(
+        `${found.length}명의 로드맵을 파일 내용으로 바꿀까요?\n\n${found.map(line).join('\n')}\n\n파일에 있던 과목·기간·수업 시간이 그 학생에게만 적용되고, 그 뒤에 생긴 과목은 '추가 과목'에 접어 둡니다. 이 학생들의 지금 로드맵은 파일 내용으로 덮입니다. 다른 학생과 공통 과정은 바뀌지 않습니다.${failedText}`
+      )
+    )
+      return;
+    const consults = { ...(storeRef.current.consults ?? {}) };
+    for (const x of found) {
+      if (x.registered) delete consults[`name:${x.name}`];
+      consults[x.key] = x.state;
+    }
+    commitStore({ ...storeRef.current, consults });
+    const here = found.find((x) => x.key === studentKey);
+    if (here) applyConsultState(here.state, student, storeRef.current.courses);
+    else if (found.length === 1 && found[0].registered) pickStudent(found[0].key);
+    alert(`${found.length}명의 로드맵을 불러왔습니다.`);
   };
 
   const studentOptions = [
@@ -361,12 +368,13 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
       <input
         ref={fileRef}
         type="file"
+        multiple
         accept="application/json"
         style={{ display: 'none' }}
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) loadFile(f);
+          const files = [...(e.target.files ?? [])];
           e.target.value = '';
+          if (files.length) loadFiles(files);
         }}
       />
 
@@ -408,7 +416,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
           )}
         </div>
         <div className="hero-r">
-          <button onClick={() => fileRef.current?.click()} title="예전에 저장한 상담 JSON 파일을 엽니다">
+          <button onClick={() => fileRef.current?.click()} title="예전에 저장한 상담 파일을 엽니다. 여러 학생을 한꺼번에 고를 수 있고, 파일의 학생에게만 적용됩니다">
             📂 불러오기
           </button>
           <button onClick={resetStudent} title="이 학생의 로드맵만 처음 상태로">
