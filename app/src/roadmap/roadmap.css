@@ -1036,19 +1036,45 @@
   }
   .rm .export-summary {
     display: block;
-    padding: 0 0 10px;
+    padding: 0 0 6px;
     border-bottom: 2px solid var(--royal);
-    margin-bottom: 10px;
+    margin-bottom: 6px;
   }
-  .rm .export-summary h2 {
-    margin: 0 0 4px;
-    font-size: 18px;
+  .rm .es-student {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 22px;
+    margin: 0 0 5px;
+  }
+  .rm .es-student > div {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+  .rm .es-student dt {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .rm .es-student dd {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
     color: var(--blue-text);
+  }
+  .rm .es-student dd.blank {
+    width: 120px;
+    height: 20px;
+    border-bottom: 1px solid #c8c8c2;
   }
   .rm .export-summary p {
     margin: 0;
     font-size: 13px;
     color: var(--muted);
+  }
+  .rm .export-summary p b {
+    color: var(--blue-text);
   }
   .rm .roadmap-scroll,
 .rm .tt-scroll {
@@ -1056,6 +1082,7 @@
     border: none;
   }
   /* 1쪽에 제목·로드맵·단계 카드가 함께 들어가게 그림 높이를 묶는다. 넘치면 제목만 있는 첫 장이 나온다.
+     110mm 는 과목을 모두 펴고 전화번호가 길어 학생 정보가 두 줄이 되어도 들어가는 높이다.
      가로 스크롤용으로 겹쳐 그린 왼쪽 라벨은 숨긴다(본 그림에 같은 라벨이 있다). */
   .rm .roadmap-inner {
     display: block;
@@ -1067,7 +1094,7 @@
   .rm .roadmap-svg {
     width: 100% !important;
     height: auto !important;
-    max-height: 114mm;
+    max-height: 110mm;
     margin-left: 0 !important;
   }
   /* 2쪽은 시간표 옆에 수업 목록. 인쇄 때는 좁은 화면 규칙(900px)이 걸려 아래로 내려가므로 되돌린다. */
