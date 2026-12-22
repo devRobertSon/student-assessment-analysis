@@ -1,6 +1,8 @@
 // src/lib/assessment.ts: 진단평가 데이터(학생·시험지·채점) + CSV 임포트 + 집계
 // 저장: localStorage 단일 키 + JSON 백업
 // 채점은 시험지마다 두 칸(O/X)이거나 세 칸(O/△/X)이다. Exam.grading 이 고른다.
+import type { GradeUpLog } from './gradeUp';
+
 export type QFormat = '객관식' | '주관식';
 
 export interface ExamQuestion {
@@ -121,6 +123,8 @@ export interface Student {
   id: string;
   name: string;
   grade: string;
+  /** 학년을 적은 날(YYYY-MM-DD). 3월에 올릴 학생을 가린다. lib/gradeUp.ts */
+  gradeAt?: string;
   school?: string; // 학교(동명이인 구분용, 선택)
   contact?: string; // 학생 연락처(선택)
   memo?: string;
@@ -526,6 +530,8 @@ export interface AssessmentData {
   results: Result[];
   /** 재수강 판정에서 봐 주는 개수. 안 적었으면 DEFAULT_RETAKE_BUDGET. */
   retakeScale?: RetakeScale;
+  /** 마지막으로 새 학년으로 올린 기록. 되돌리기에 쓰고, 안내를 닫으면 지운다. */
+  gradeUp?: GradeUpLog;
 }
 
 const KEY = 'sda.assess.v1';
@@ -552,6 +558,7 @@ export function loadAssessment(): AssessmentData {
         typeof p.retakeScale.cut === 'number'
           ? p.retakeScale
           : undefined,
+      gradeUp: Array.isArray(p.gradeUp?.before) ? p.gradeUp : undefined,
     };
   } catch {
     return emptyAssessment();
@@ -956,5 +963,6 @@ export function parseAssessmentJson(text: string): AssessmentData {
     students: p.students,
     exams: Array.isArray(p.exams) ? p.exams : [],
     results: Array.isArray(p.results) ? p.results : [],
+    ...(Array.isArray(p.gradeUp?.before) ? { gradeUp: p.gradeUp } : {}),
   };
 }

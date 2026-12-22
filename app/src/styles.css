@@ -319,6 +319,32 @@ button.del-btn { font-size: 13px; color: var(--bad-ink); border-color: #e8cfcf; 
 .counsel-foot { display: flex; align-items: center; gap: 8px; }
 .counsel-foot .primary { margin-left: auto; min-width: 104px; }
 
+/* 새 학년으로 올리기: [학생] 맨 위의 띠와 명단 창 */
+.grade-up {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 14px; padding: 11px 16px;
+  color: var(--warn-ink); background: #fff8e6; border: 1px solid #f0dca6; border-radius: 10px;
+}
+.grade-up p { flex: 1 1 280px; margin: 0; font-size: 13.5px; line-height: 1.6; }
+.grade-up.done { color: var(--ink-2); background: #fff; border-color: var(--line); }
+.gu-box { width: min(720px, 100%); }
+.gu-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.gu-list section { padding: 10px 0 12px; border-top: 1px solid var(--line); }
+.gu-list h4 { margin: 0 0 6px; font-size: 13.5px; }
+.gu-list h4 .hint { font-weight: 400; }
+.gu-list p.hint { margin: 0 0 6px; line-height: 1.6; }
+.gu-list .gu-unsure { padding: 10px 12px 12px; margin-bottom: 10px; background: #fff8e6; border: 1px solid #f0dca6; border-radius: 8px; }
+.gu-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 10px; }
+.gu-name {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; font-size: 13.5px; text-align: left;
+  background: none; border: 0; border-radius: 6px; cursor: pointer;
+}
+.gu-name:hover { background: var(--fill); }
+.gu-name input { flex-shrink: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--navy); }
+.gu-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gu-name b { font-weight: 600; }
+.gu-name em { margin-left: 6px; font-size: 12px; font-style: normal; color: var(--ink-3); }
+.gu-name i { flex-shrink: 0; margin-left: auto; font-size: 12px; font-style: normal; color: var(--ink-3); }
+
 /* 학생 메모. 상담에서 나온 말을 그대로 적어 리포트로 넘긴다. */
 .stu-memo { resize: vertical; min-height: 96px; line-height: 1.7; font-family: inherit; }
 

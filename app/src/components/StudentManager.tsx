@@ -10,18 +10,20 @@ import {
   newId,
   scoreOf,
   statsCumulative,
+  todayStr,
 } from '../lib/assessment';
 
 import TypeRadar from './TypeRadar';
 import TypeBars from './TypeBars';
 import ConfirmDialog from './ConfirmDialog';
 import CounselCopy from './CounselCopy';
+import GradeUp from './GradeUp';
 import Select from './Select';
+import { GRADES } from '../lib/gradeUp';
 import { ask } from '../lib/notice';
 import { useSessionState } from '../lib/sessionState';
 import { sortStudents } from '../lib/studentOrder';
 
-const GRADES = ['초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
 const DEFAULT_GRADE = '중1';
 
 interface Props {
@@ -130,7 +132,7 @@ export default function StudentManager({
       return;
     }
     const id = newId('stu');
-    setData({ ...data, students: [...data.students, { id, name: nm, grade: newGrade }] });
+    setData({ ...data, students: [...data.students, { id, name: nm, grade: newGrade, gradeAt: todayStr() }] });
     pick(id);
     setNewName('');
     setAdding(false);
@@ -189,6 +191,8 @@ export default function StudentManager({
   };
 
   return (
+    <>
+    <GradeUp data={data} setData={setData} onPick={pick} />
     <div className={`split ${sideOpen ? '' : 'side-shut'}`}>
       {copying && student && (
         <CounselCopy
@@ -383,7 +387,7 @@ export default function StudentManager({
                   <Select
                     label="학년"
                     value={student.grade}
-                    onChange={(v) => update({ grade: v })}
+                    onChange={(v) => update({ grade: v, gradeAt: todayStr() })}
                     options={GRADES.map((g) => ({ value: g, label: g }))}
                   />
                 </label>
@@ -633,5 +637,6 @@ export default function StudentManager({
       </div>
 
     </div>
+    </>
   );
 }

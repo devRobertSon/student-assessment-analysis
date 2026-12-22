@@ -10,7 +10,8 @@ import MonthlyTimetable from './components/MonthlyTimetable';
 import JourneySummary from './components/JourneySummary';
 import ExportBar from './components/ExportBar';
 import Select from '../components/Select';
-import type { Student } from '../lib/assessment';
+import { type Student, todayStr } from '../lib/assessment';
+import { gradeChanges } from '../lib/gradeUp';
 import { sortStudents } from '../lib/studentOrder';
 import {
   Course,
@@ -97,6 +98,11 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   const setForcedFor = (id: string, v: boolean) =>
     setForced((f) => (v ? (f.includes(id) ? f : [...f, id]) : f.filter((x) => x !== id)));
 
+  /** 고등학생이 되었는가. 로드맵은 중3 까지라, 전에는 고1 로 올린 학생이 중1 로 나왔다 */
+  const finished = /^고/.test(student?.grade ?? '');
+  /** 3월이 지났는데 학년을 아직 올리지 않아 로드맵이 1년 전으로 나오는가 */
+  const gradeStale = !!student && gradeChanges([student], todayStr()).length > 0;
+
   /** 학생 정보에서 학년을 알 수 없을 때(학생 미선택, 고1 등)만 이 화면에서 고른 학년을 기억한다 */
   const ownGrade = toRoadmapGrade(student?.grade) ? undefined : info.grade;
 
@@ -155,7 +161,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
     commitStore({ ...cur, consults });
   };
   const pickStudent = (id: string) => {
-    if (studentId !== id) persistNow(studentKey, toConsultState());
+    if (studentId !== id && !finished) persistNow(studentKey, toConsultState());
     setStudentId(id);
     const s = students.find((x) => x.id === id);
     applyConsultState(savedFor(id || '_', s), s, storeRef.current.courses);
@@ -185,6 +191,8 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
       firstRun.current = false;
       return;
     }
+    // 고등학생은 로드맵을 펴지 않는다. 중3 까지 짜 둔 것을 그대로 보관한다
+    if (finished) return;
     const saved = savedFor(studentKey, student);
     const savedKey = saved
       ? JSON.stringify({
@@ -363,6 +371,30 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
   ];
   const savedAt = savedFor(studentKey, student)?.updatedAt;
 
+  const studentPick = (
+    <div className="chip student-pick" title="학생 탭에 등록된 학생">
+      <span className="k">학생</span>
+      <Select value={studentId} onChange={pickStudent} options={studentOptions} label="학생 선택" searchable placeholder="학생 선택" />
+    </div>
+  );
+
+  if (finished && student) {
+    return (
+      <div className="rm rm-page">
+        <section className="hero no-print">
+          <div className="hero-l">
+            <div className="eyebrow">Roadmap · {student.grade}</div>
+            <h2>{student.name} 학생 · 중학교 과정 마침</h2>
+            <div className="chip-bar">{studentPick}</div>
+            <p className="muted">
+              로드맵은 중3까지 다룹니다. 이 학생의 학년은 {student.grade}입니다. 중학교 때 짜 둔 로드맵은 지우지 않고 보관합니다.
+            </p>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="rm rm-page">
       <input
@@ -388,10 +420,7 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
           </h2>
           <div className="chip-bar">
             {/* 학생 탭의 학생 고르기 — 고르면 이름·학년이 채워지고 상담 상태가 학생에 붙어 저장된다 */}
-            <div className="chip student-pick" title="학생 탭에 등록된 학생">
-              <span className="k">학생</span>
-              <Select value={studentId} onChange={pickStudent} options={studentOptions} label="학생 선택" searchable placeholder="학생 선택" />
-            </div>
+            {studentPick}
             <ConsultForm value={info} onChange={setInfo} />
             <div className="seg" role="radiogroup" aria-label="목표 학교">
               <span className="k">목표</span>
@@ -402,6 +431,11 @@ export default function RoadmapPage({ store, setStore, students, studentId, setS
               ))}
             </div>
           </div>
+          {gradeStale && (
+            <p className="grade-stale">
+              학년이 아직 지난 학년도({info.grade})라 로드맵이 1년 전으로 나옵니다. [학생] 화면 맨 위의 [새 학년으로 올리기]를 눌러 주세요.
+            </p>
+          )}
           {journey.milestones.length > 0 && (
             <div className="chip-bar exam-bar">
               {journey.milestones.map((m) => (
